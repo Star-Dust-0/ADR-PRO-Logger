@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.oneui.OneUiCard
 import com.example.ui.oneui.OneUiChevron
+import com.example.ui.oneui.OneUiConfirmOverlay
 import com.example.ui.oneui.OneUiDivider
 import com.example.ui.oneui.OneUiIconBadge
 import com.example.ui.oneui.OneUiPill
@@ -33,6 +35,7 @@ data class SettingsState(
     val machineName: String? = null,
     val detailedFormat: Boolean = false,
     val version: String = "",
+    val showDisconnect: Boolean = false,
     val update: UpdateUi = UpdateUi(),
 )
 
@@ -43,7 +46,9 @@ data class SettingsActions(
     val onTargetCell: () -> Unit = {},
     val onDetailedFormat: (Boolean) -> Unit = {},
     val onChangeMachine: () -> Unit = {},
-    val onUnmount: () -> Unit = {},
+    val onAskDisconnect: () -> Unit = {},
+    val onConfirmDisconnect: () -> Unit = {},
+    val onCancelDisconnect: () -> Unit = {},
     val onAutoCheck: (Boolean) -> Unit = {},
     val onCheckUpdates: () -> Unit = {},
     val onUpdateAction: () -> Unit = {},
@@ -53,98 +58,113 @@ data class SettingsActions(
 @Composable
 fun SettingsContent(state: SettingsState, actions: SettingsActions, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    OneUiScreen(
-        title = stringResource(R.string.settings_title),
-        modifier = modifier,
-        onBack = actions.onBack,
-    ) {
-        OneUiSectionLabel(stringResource(R.string.settings_section_saving))
-        OneUiCard {
-            OneUiRow(
-                title = stringResource(R.string.settings_save_location),
-                summary = state.saveLocationName ?: stringResource(R.string.settings_save_default),
-                leading = { OneUiIconBadge(Icons.Filled.Folder) },
-                trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onChangeSaveLocation) },
-                onClick = actions.onChangeSaveLocation,
+    Box(modifier.fillMaxSize()) {
+        OneUiScreen(
+            title = stringResource(R.string.settings_title),
+            onBack = actions.onBack,
+        ) {
+            OneUiSectionLabel(stringResource(R.string.settings_section_saving))
+            OneUiCard {
+                OneUiRow(
+                    title = stringResource(R.string.settings_save_location),
+                    summary = state.saveLocationName ?: stringResource(R.string.settings_save_default),
+                    leading = { OneUiIconBadge(Icons.Filled.Folder) },
+                    trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onChangeSaveLocation) },
+                    onClick = actions.onChangeSaveLocation,
+                )
+                if (state.saveLocationName != null) {
+                    OneUiDivider()
+                    OneUiRow(
+                        title = stringResource(R.string.settings_use_default),
+                        summary = stringResource(R.string.settings_save_default),
+                        modifier = Modifier.padding(start = 54.dp),
+                        onClick = actions.onUseDefaultSaveLocation,
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.settings_save_location_desc),
+                color = cs.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
-            if (state.saveLocationName != null) {
+
+            OneUiSectionLabel(stringResource(R.string.settings_section_merging))
+            OneUiCard {
+                OneUiRow(
+                    title = stringResource(R.string.settings_target_cell),
+                    summary = stringResource(R.string.settings_target_cell_desc, state.targetCell),
+                    leading = { OneUiIconBadge(Icons.Filled.GridOn) },
+                    trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onTargetCell) },
+                    onClick = actions.onTargetCell,
+                )
                 OneUiDivider()
                 OneUiRow(
-                    title = stringResource(R.string.settings_use_default),
-                    summary = stringResource(R.string.settings_save_default),
-                    modifier = Modifier.padding(start = 54.dp),
-                    onClick = actions.onUseDefaultSaveLocation,
+                    title = stringResource(R.string.settings_detailed_format),
+                    summary = stringResource(R.string.settings_detailed_format_desc),
+                    trailing = { OneUiSwitch(state.detailedFormat, actions.onDetailedFormat) },
                 )
             }
-        }
-        Text(
-            stringResource(R.string.settings_save_location_desc),
-            color = cs.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
 
-        OneUiSectionLabel(stringResource(R.string.settings_section_merging))
-        OneUiCard {
-            OneUiRow(
-                title = stringResource(R.string.settings_target_cell),
-                summary = stringResource(R.string.settings_target_cell_desc, state.targetCell),
-                leading = { OneUiIconBadge(Icons.Filled.GridOn) },
-                trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onTargetCell) },
-                onClick = actions.onTargetCell,
+            OneUiSectionLabel(stringResource(R.string.settings_section_machine))
+            OneUiCard {
+                OneUiRow(
+                    title = stringResource(R.string.settings_test_folder),
+                    summary = state.machineName ?: stringResource(R.string.home_row_machine_off),
+                    leading = { OneUiIconBadge(Icons.Filled.Usb) },
+                    trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onChangeMachine) },
+                    onClick = actions.onChangeMachine,
+                )
+                if (state.machineName != null) {
+                    OneUiDivider()
+                    OneUiRow(
+                        title = stringResource(R.string.settings_disconnect),
+                        summary = stringResource(R.string.settings_disconnect_desc),
+                        modifier = Modifier.padding(start = 54.dp),
+                        trailing = { OneUiChevron() },
+                        onClick = actions.onAskDisconnect,
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.settings_machine_readonly),
+                color = cs.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
-            OneUiDivider()
-            OneUiRow(
-                title = stringResource(R.string.settings_detailed_format),
-                summary = stringResource(R.string.settings_detailed_format_desc),
-                trailing = { OneUiSwitch(state.detailedFormat, actions.onDetailedFormat) },
-            )
-        }
 
-        OneUiSectionLabel(stringResource(R.string.settings_section_machine))
-        OneUiCard {
-            OneUiRow(
-                title = stringResource(R.string.settings_test_folder),
-                summary = state.machineName ?: stringResource(R.string.home_row_machine_off),
-                leading = { OneUiIconBadge(Icons.Filled.Usb) },
-                trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onChangeMachine) },
-                onClick = actions.onChangeMachine,
+            OneUiSectionLabel(stringResource(R.string.settings_section_updates))
+            UpdatesCard(
+                ui = state.update,
+                onAutoChange = actions.onAutoCheck,
+                onCheck = actions.onCheckUpdates,
+                onAction = actions.onUpdateAction,
             )
-            if (state.machineName != null) {
+
+            OneUiSectionLabel(stringResource(R.string.settings_section_about))
+            OneUiCard {
+                OneUiRow(
+                    title = stringResource(R.string.settings_version),
+                    summary = state.version,
+                    leading = { OneUiIconBadge(Icons.Outlined.Info) },
+                )
                 OneUiDivider()
                 OneUiRow(
-                    title = stringResource(R.string.btn_unmount),
-                    summary = stringResource(R.string.settings_unmount_desc),
-                    modifier = Modifier.padding(start = 54.dp),
+                    title = stringResource(R.string.settings_repo),
+                    summary = "Star-Dust-0/ADR-PRO-Logger",
+                    leading = { OneUiIconBadge(Icons.Outlined.Language) },
                     trailing = { OneUiChevron() },
-                    onClick = actions.onUnmount,
+                    onClick = actions.onOpenRepo,
                 )
             }
         }
-
-        OneUiSectionLabel(stringResource(R.string.settings_section_updates))
-        UpdatesCard(
-            ui = state.update,
-            onAutoChange = actions.onAutoCheck,
-            onCheck = actions.onCheckUpdates,
-            onAction = actions.onUpdateAction,
-        )
-
-        OneUiSectionLabel(stringResource(R.string.settings_section_about))
-        OneUiCard {
-            OneUiRow(
-                title = stringResource(R.string.settings_version),
-                summary = state.version,
-                leading = { OneUiIconBadge(Icons.Outlined.Info) },
-            )
-            OneUiDivider()
-            OneUiRow(
-                title = stringResource(R.string.settings_repo),
-                summary = "Star-Dust-0/ADR-PRO-Logger",
-                leading = { OneUiIconBadge(Icons.Outlined.Language) },
-                trailing = { OneUiChevron() },
-                onClick = actions.onOpenRepo,
+        if (state.showDisconnect) {
+            OneUiConfirmOverlay(
+                title = stringResource(R.string.disconnect_dialog_title),
+                body = stringResource(R.string.disconnect_dialog_body),
+                confirmLabel = stringResource(R.string.disconnect_dialog_confirm),
+                dismissLabel = stringResource(R.string.btn_cancel),
+                onConfirm = actions.onConfirmDisconnect,
+                onDismiss = actions.onCancelDisconnect,
             )
         }
-        Column(Modifier.padding(top = 4.dp)) {}
     }
 }

@@ -136,5 +136,10 @@ class ScreenshotTest {
     fun settingsArabic() = shot("settings_tall_ar", dark = false) { SettingsContent(settingsState(false), SettingsActions()) }
 
     @Test
+    fun disconnectDialog() = shot("disconnect_dialog_light", dark = false) {
+        SettingsContent(settingsState(false).copy(showDisconnect = true), SettingsActions())
+    }
+
+    @Test
     fun homeEmpty() = shot("home_empty_light", dark = false) { HomeContent(HomeState(targetCell = "B9"), HomeActions()) }
 }

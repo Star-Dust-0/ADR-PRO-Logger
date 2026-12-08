@@ -54,26 +54,54 @@ object CsvParserUtil {
 
     private fun String?.isNullOrBlankCell(): Boolean = this == null || this.isBlank()
 
-    fun extractCellFromCsvUri(
-        context: Context,
-        uri: Uri,
-        fileName: String,
-        targetCell: String = "B9",
-    ): CsvSampleItem {
+    /** Largest file the app will copy from the machine before giving up. */
+    private const val MAX_SNAPSHOT_BYTES = 32L * 1024 * 1024
+
+    /**
+     * Copies one file into the app cache, so the machine's volume is touched once, briefly, and only
+     * for reading. Parsing then happens on the copy and never on the volume itself.
+     */
+    fun snapshotToCache(context: Context, uri: Uri, fileName: String): File? {
+        var out: File? = null
+        return try {
+            val dir = File(context.cacheDir, "machine_snapshot")
+            if (!dir.exists()) dir.mkdirs()
+            var safe = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            if (safe.isEmpty()) safe = "sample.csv"
+            val target = File(dir, safe)
+            out = target
+            val input = context.contentResolver.openInputStream(uri) ?: run { target.delete(); return null }
+            input.use { ins ->
+                target.outputStream().use { os ->
+                    val buf = ByteArray(16 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > MAX_SNAPSHOT_BYTES) { target.delete(); return null }
+                        os.write(buf, 0, n)
+                    }
+                }
+            }
+            if (target.length() > 0L) target else { target.delete(); null }
+        } catch (_: Throwable) {
+            out?.delete()
+            null
+        }
+    }
+
+    /** Extracts the target cell from a local file (usually a cache copy of a machine file). */
+    fun extractCellFromCsvFile(file: File, fileName: String, uriString: String, targetCell: String = "B9"): CsvSampleItem {
         val ref = parseCellReference(targetCell)
             ?: return CsvSampleItem(
-                fileName, fileName, uri.toString(), "Format Error", null, targetCell, 0, "",
+                fileName, fileName, uriString, "Format Error", null, targetCell, 0, "",
                 ExtractionStatus.READ_ERROR, "Invalid Cell Code (e.g. B9)", emptyList(),
             )
         val (targetRow, targetCol) = ref
         val preview = ArrayList<List<String>>()
         return try {
-            val input = context.contentResolver.openInputStream(uri)
-                ?: return CsvSampleItem(
-                    fileName, fileName, uri.toString(), "Read Error", null, targetCell, 0, "",
-                    ExtractionStatus.READ_ERROR, "Could not open file", emptyList(),
-                )
-            input.bufferedReader(Charsets.UTF_8).use { reader ->
+            file.bufferedReader(Charsets.UTF_8).use { reader ->
                 var rowIndex = 0
                 var cellValue: String? = null
                 var line = reader.readLine()
@@ -88,20 +116,20 @@ object CsvParserUtil {
                 if (rowIndex > targetRow) {
                     if (cellValue.isNullOrBlankCell()) {
                         CsvSampleItem(
-                            fileName, fileName, uri.toString(), "Empty Cell", null, targetCell,
+                            fileName, fileName, uriString, "Empty Cell", null, targetCell,
                             targetRow + 1, letters, ExtractionStatus.EMPTY_CELL,
                             "Cell $targetCell is empty in this file", preview,
                         )
                     } else {
                         val v = cellValue ?: ""
                         CsvSampleItem(
-                            fileName, fileName, uri.toString(), v, v.replace(",", ".").toDoubleOrNull(),
+                            fileName, fileName, uriString, v, v.replace(",", ".").toDoubleOrNull(),
                             targetCell, targetRow + 1, letters, ExtractionStatus.SUCCESS, null, preview,
                         )
                     }
                 } else {
                     CsvSampleItem(
-                        fileName, fileName, uri.toString(), "Short File", null, targetCell,
+                        fileName, fileName, uriString, "Short File", null, targetCell,
                         targetRow + 1, letters, ExtractionStatus.FILE_TOO_SHORT,
                         "File only has $rowIndex rows (Required row ${targetRow + 1})", preview,
                     )
@@ -109,9 +137,28 @@ object CsvParserUtil {
             }
         } catch (e: Exception) {
             CsvSampleItem(
-                fileName, fileName, uri.toString(), "Error", null, targetCell, 0, "",
+                fileName, fileName, uriString, "Error", null, targetCell, 0, "",
                 ExtractionStatus.READ_ERROR, e.localizedMessage ?: "Error occurred while reading file", preview,
             )
+        }
+    }
+
+    /** Reads a file through a cache copy, so nothing on the machine stays open while parsing. */
+    fun extractCellFromCsvUri(
+        context: Context,
+        uri: Uri,
+        fileName: String,
+        targetCell: String = "B9",
+    ): CsvSampleItem {
+        val snapshot = snapshotToCache(context, uri, fileName)
+            ?: return CsvSampleItem(
+                fileName, fileName, uri.toString(), "Read Error", null, targetCell, 0, "",
+                ExtractionStatus.READ_ERROR, "Could not copy the file from the machine", emptyList(),
+            )
+        return try {
+            extractCellFromCsvFile(snapshot, fileName, uri.toString(), targetCell)
+        } finally {
+            snapshot.delete()
         }
     }
 
