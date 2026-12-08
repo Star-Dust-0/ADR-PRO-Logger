@@ -128,5 +128,13 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h1900dp-xxhdpi")
+    fun homeArabic() = shot("home_tall_ar", dark = false) { HomeContent(homeState(false), HomeActions()) }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h1900dp-xxhdpi")
+    fun settingsArabic() = shot("settings_tall_ar", dark = false) { SettingsContent(settingsState(false), SettingsActions()) }
+
+    @Test
     fun homeEmpty() = shot("home_empty_light", dark = false) { HomeContent(HomeState(targetCell = "B9"), HomeActions()) }
 }
