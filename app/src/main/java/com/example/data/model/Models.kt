@@ -4,6 +4,9 @@ enum class ExtractionStatus { SUCCESS, EMPTY_CELL, FILE_TOO_SHORT, READ_ERROR }
 
 enum class OutputFormat { SINGLE_COLUMN_ONLY, DETAILED_WITH_FILENAMES }
 
+/** Whether the phone is ready to read the machine's drive over OTG. */
+enum class MachineStatus { NO_FOLDER, CHECKING, NOT_MOUNTED, READY, ERROR }
+
 data class CsvSampleItem(
     val id: String,
     val fileName: String,

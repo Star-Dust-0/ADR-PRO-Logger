@@ -18,7 +18,7 @@
     <string name="btn_select_test_root">Select TEST Folder</string>
     <string name="btn_share">Share</string>
     <string name="btn_sync_data">Sync Data</string>
-    <string name="btn_unmount">Unmount</string>
+    <string name="btn_unmount">Disconnect</string>
     <string name="demo_button_tooltip">Sample Test</string>
     <string name="demo_card_desc">Creates a test folder (29_07_26) with 10 compression test samples</string>
     <string name="demo_card_title">Quick Demo with Sample Files</string>
@@ -121,4 +121,21 @@
     <string name="toast_save_location_default">Save location is back to the default folder</string>
     <string name="toast_save_location_unwritable">Could not write to that folder. Pick another one.</string>
     <string name="settings_target_cell_desc">Values are read from cell %1$s</string>
+    <string name="settings_disconnect">Finish and disconnect</string>
+    <string name="settings_disconnect_desc">Releases the app's access to the machine's folder. The results stay on screen.</string>
+    <string name="settings_machine_readonly">Read-only: the app never writes to the machine's drive.</string>
+    <string name="disconnect_dialog_title">Finish reading and disconnect?</string>
+    <string name="disconnect_dialog_body">This app only reads the machine's files and never writes to them. Android keeps the drive mounted until you eject it, so open the notification shade, tap Eject on the USB drive (or use Settings > Storage), then unplug the OTG cable.</string>
+    <string name="disconnect_dialog_confirm">Release access</string>
+    <string name="toast_access_released">Access released. Eject the drive from the phone, then unplug the OTG cable.</string>
+    <string name="toast_save_location_machine">That is the machine's drive. Choose a folder on the phone instead.</string>
+    <string name="toast_machine_not_ready">The machine's drive is not ready yet. Wait for it to appear, then try again.</string>
+    <string name="machine_checking">Waiting for the phone to finish loading the drive…</string>
+    <string name="machine_waiting_title">The drive is not ready</string>
+    <string name="machine_waiting_desc">The phone has not finished bringing the machine's drive up. Wait a few seconds, check the OTG cable, then tap Retry. Nothing is read until then.</string>
+    <string name="machine_error_title">Could not read the drive</string>
+    <string name="machine_error_desc">The folder could not be opened. Reconnect the OTG cable, then tap Retry.</string>
+    <string name="machine_retry">Retry</string>
+    <string name="error_file_busy">The machine is still writing this file</string>
+    <string name="error_copy_failed">Could not copy this file from the machine</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.MachineStatus
 import com.example.data.model.TestSubFolder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,9 +28,11 @@ fun UsbSyncSheet(
     rootUriString: String?,
     subFolders: List<TestSubFolder>,
     isSyncing: Boolean,
+    status: MachineStatus,
     onDismiss: () -> Unit,
     onSelectRootUri: (Uri) -> Unit,
     onRescan: () -> Unit,
+    onRetry: () -> Unit,
     onMergeSubFolder: (TestSubFolder) -> Unit,
     onUnmountStorage: () -> Unit,
     modifier: Modifier = Modifier,
@@ -91,7 +94,9 @@ fun UsbSyncSheet(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                if (isSyncing) {
+                if (status != MachineStatus.READY) {
+                    MachineWaitingCard(status, onRetry)
+                } else if (isSyncing) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 } else if (subFolders.isEmpty()) {
                     Text(
@@ -126,6 +131,46 @@ fun UsbSyncSheet(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shown instead of the folder list while the phone has not finished bringing the drive up. Nothing
+ * is read from the machine in this state; the user waits and taps retry.
+ */
+@Composable
+private fun MachineWaitingCard(status: MachineStatus, onRetry: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = cs.primary.copy(alpha = 0.10f)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (status == MachineStatus.CHECKING) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.machine_checking), color = cs.onSurface, fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp, textAlign = TextAlign.Center,
+                )
+            } else {
+                Icon(Icons.Filled.Usb, null, tint = cs.primary, modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(if (status == MachineStatus.ERROR) R.string.machine_error_title else R.string.machine_waiting_title),
+                    color = cs.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(if (status == MachineStatus.ERROR) R.string.machine_error_desc else R.string.machine_waiting_desc),
+                    color = cs.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onRetry, shape = RoundedCornerShape(14.dp)) {
+                    Text(stringResource(R.string.machine_retry), fontWeight = FontWeight.Bold)
                 }
             }
         }

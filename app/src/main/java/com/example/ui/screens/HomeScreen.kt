@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.CsvSampleItem
+import com.example.data.model.MachineStatus
 import com.example.data.model.OutputFormat
 import com.example.ui.components.BatchHistorySheet
 import com.example.ui.components.CsvCellInspectorDialog
@@ -43,6 +44,7 @@ import com.example.ui.oneui.OneUiIconBadge
 import com.example.ui.oneui.OneUiRow
 import com.example.ui.oneui.OneUiScreen
 import com.example.ui.oneui.OneUiSectionLabel
+import com.example.utils.OpenReadOnlyTree
 import com.example.utils.UpdateChecker
 import com.example.utils.UpdateFlow
 import com.example.viewmodel.CsvAggregatorViewModel
@@ -245,11 +247,13 @@ fun MainHomeScreen(viewModel: CsvAggregatorViewModel, modifier: Modifier = Modif
     val subFolders by viewModel.subFoldersList.collectAsStateWithLifecycle()
     val showSync by viewModel.showSyncSheet.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val machineStatus by viewModel.machineStatus.collectAsStateWithLifecycle()
     val stats by viewModel.summaryStats.collectAsStateWithLifecycle()
     val saveName by viewModel.saveLocationName.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.Home) }
     var showSettingsCell by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showDisconnect by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(toast) {
@@ -271,7 +275,7 @@ fun MainHomeScreen(viewModel: CsvAggregatorViewModel, modifier: Modifier = Modif
     val saveLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) viewModel.setSaveLocation(uri)
     }
-    val machineLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    val machineLauncher = rememberLauncherForActivityResult(OpenReadOnlyTree()) { uri: Uri? ->
         if (uri != null) {
             viewModel.saveRootTestUri(uri)
             viewModel.scanRootTestDirectory()
@@ -322,7 +326,12 @@ fun MainHomeScreen(viewModel: CsvAggregatorViewModel, modifier: Modifier = Modif
             viewModel.setOutputFormat(if (on) OutputFormat.DETAILED_WITH_FILENAMES else OutputFormat.SINGLE_COLUMN_ONLY)
         },
         onChangeMachine = { machineLauncher.launch(null) },
-        onUnmount = { viewModel.unmountStorage() },
+        onAskDisconnect = { showDisconnect = true },
+        onConfirmDisconnect = {
+            showDisconnect = false
+            viewModel.releaseMachine()
+        },
+        onCancelDisconnect = { showDisconnect = false },
         onAutoCheck = { UpdateChecker.setAuto(context, it) },
         onCheckUpdates = { UpdateChecker.manualCheck(context) },
         onUpdateAction = { UpdateFlow.start(context) },
@@ -346,6 +355,7 @@ fun MainHomeScreen(viewModel: CsvAggregatorViewModel, modifier: Modifier = Modif
                     machineName = rootName,
                     detailedFormat = outputFormat == OutputFormat.DETAILED_WITH_FILENAMES,
                     version = UpdateChecker.currentVersion(context),
+                    showDisconnect = showDisconnect,
                     update = readUpdateUi(context),
                 ),
                 actions = settingsActions,
@@ -371,11 +381,13 @@ fun MainHomeScreen(viewModel: CsvAggregatorViewModel, modifier: Modifier = Modif
             rootUriString = rootUri,
             subFolders = subFolders,
             isSyncing = isSyncing,
+            status = machineStatus,
             onDismiss = { viewModel.dismissSyncSheet() },
             onSelectRootUri = { viewModel.saveRootTestUri(it); viewModel.scanRootTestDirectory() },
             onRescan = { viewModel.scanRootTestDirectory() },
+            onRetry = { viewModel.scanRootTestDirectory() },
             onMergeSubFolder = { viewModel.mergeSubFolder(it) },
-            onUnmountStorage = { viewModel.unmountStorage() },
+            onUnmountStorage = { viewModel.releaseMachine() },
         )
     }
 }

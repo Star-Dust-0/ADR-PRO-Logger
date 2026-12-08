@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
@@ -17,6 +20,7 @@ import com.example.data.db.BatchHistoryEntity
 import com.example.data.model.BatchSummaryStats
 import com.example.data.model.CsvSampleItem
 import com.example.data.model.ExtractionStatus
+import com.example.data.model.MachineStatus
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import com.example.data.util.CsvParserUtil
@@ -85,6 +89,14 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    /** How ready the machine's OTG drive is. Nothing is read until this says READY. */
+    private val _machineStatus = MutableStateFlow(
+        if (_rootTestUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
+    )
+    val machineStatus: StateFlow<MachineStatus> = _machineStatus.asStateFlow()
+
+    @Volatile private var cancelBatch = false
+
     private val _rootFolderName = MutableStateFlow<String?>(prefs.getString("saved_root_test_name", null))
     val rootFolderName: StateFlow<String?> = _rootFolderName.asStateFlow()
 
@@ -99,7 +111,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             batchDao.getAllBatches().collectLatest { _historyList.value = it }
         }
-        if (_rootTestUriString.value != null) scanRootTestDirectory()
+        // Nothing on the machine is touched when the app opens: no scan, no listing, no read.
+        migrateRootGrantToReadOnly()
     }
 
     fun openSyncSheet() {
@@ -113,13 +126,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     fun saveRootTestUri(uri: Uri) {
         val context = getApplication<Application>()
-        try {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-        } catch (_: Exception) {
-        }
+        takeReadOnlyGrant(context, uri)
         prefs.edit().putString("saved_root_test_uri", uri.toString()).apply()
         _rootTestUriString.value = uri.toString()
         _rootFolderName.value = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment
@@ -134,14 +141,30 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         _subFoldersList.value = emptyList()
     }
 
+    /**
+     * Lists the machine's folders, but only once the phone reports the drive as mounted and stable.
+     * Tapping Sync while OTG is still mounting is exactly the case this refuses to act on.
+     */
     fun scanRootTestDirectory() {
-        val uriStr = _rootTestUriString.value ?: return
+        val uriStr = _rootTestUriString.value
+        if (uriStr == null) {
+            _machineStatus.value = MachineStatus.NO_FOLDER
+            _subFoldersList.value = emptyList()
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
+            _machineStatus.value = MachineStatus.CHECKING
             val context = getApplication<Application>()
             try {
+                if (!waitForMachineVolume(context, Uri.parse(uriStr))) {
+                    _machineStatus.value = MachineStatus.NOT_MOUNTED
+                    _subFoldersList.value = emptyList()
+                    return@launch
+                }
                 val root = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
                 if (root == null || !root.exists() || !root.isDirectory) {
+                    _machineStatus.value = MachineStatus.NOT_MOUNTED
                     _subFoldersList.value = emptyList()
                     return@launch
                 }
@@ -166,17 +189,110 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     }
                 }
                 _subFoldersList.value = list.sortedWith(CsvParserUtil.dateComparatorNewestFirst())
+                _machineStatus.value = MachineStatus.READY
             } catch (_: Exception) {
                 _subFoldersList.value = emptyList()
+                _machineStatus.value = MachineStatus.ERROR
             } finally {
                 _isSyncing.value = false
             }
         }
     }
 
+    /** Takes a persistable grant that can only read, and gives up any write access already held. */
+    private fun takeReadOnlyGrant(context: Context, uri: Uri) {
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        try {
+            context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Older builds asked for read and write on the machine folder. Drop the write half, keep reading. */
+    private fun migrateRootGrantToReadOnly() {
+        val saved = _rootTestUriString.value ?: return
+        val context = getApplication<Application>()
+        val uri = Uri.parse(saved)
+        try {
+            val held = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+            if (held != null && held.isWritePermission) {
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun volumeIdOf(treeUri: Uri): String? = try {
+        DocumentsContract.getTreeDocumentId(treeUri).substringBefore(':').ifEmpty { null }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
+     * Waits until Android reports the drive mounted and it stays that way, then checks the folder is
+     * readable. Returns false instead of touching a volume that is still being brought up.
+     */
+    private fun waitForMachineVolume(context: Context, treeUri: Uri): Boolean {
+        val volumeId = volumeIdOf(treeUri)
+        val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+        val deadline = SystemClock.elapsedRealtime() + 8000
+        var stableSince = 0L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (cancelBatch) return false
+            val volume = if (manager != null && volumeId != null) {
+                manager.storageVolumes.firstOrNull { it.uuid.equals(volumeId, ignoreCase = true) }
+            } else null
+            val state = volume?.state
+            val mounted = volume == null || state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
+            if (!mounted) {
+                stableSince = 0L
+                Thread.sleep(400)
+                continue
+            }
+            if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
+            if (SystemClock.elapsedRealtime() - stableSince >= 1500) {
+                return canOpenTree(context, treeUri)
+            }
+            Thread.sleep(250)
+        }
+        return false
+    }
+
+    private fun canOpenTree(context: Context, treeUri: Uri): Boolean = try {
+        val dir = DocumentFile.fromTreeUri(context, treeUri)
+        dir != null && dir.exists() && dir.isDirectory
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun isSameVolumeAsMachine(uri: Uri): Boolean {
+        val machine = _rootTestUriString.value ?: return false
+        val a = volumeIdOf(uri) ?: return false
+        val b = volumeIdOf(Uri.parse(machine)) ?: return false
+        return a == b
+    }
+
+    private fun isOnMachine(uri: Uri): Boolean {
+        val machine = _rootTestUriString.value ?: return false
+        val machineVolume = volumeIdOf(Uri.parse(machine)) ?: return false
+        return try {
+            DocumentsContract.getDocumentId(uri).startsWith(machineVolume + ":")
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     /** Remembers the folder merged files are written to, and keeps access to it across restarts. */
     fun setSaveLocation(uri: Uri) {
         val context = getApplication<Application>()
+        // The machine's drive is read-only for this app, so merged files never go back onto it.
+        if (isSameVolumeAsMachine(uri)) {
+            _toastMessage.value = context.getString(R.string.toast_save_location_machine)
+            return
+        }
         try {
             context.contentResolver.takePersistableUriPermission(
                 uri,
@@ -240,30 +356,40 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun unmountStorage() {
+    /**
+     * "Finish and disconnect": stops any read in flight, drops this app's grant on the machine's
+     * folder and keeps the results on screen. The app cannot unmount the drive - Android owns that
+     * mount - so it says plainly that the drive has to be ejected from the phone before unplugging.
+     */
+    fun releaseMachine() {
+        cancelBatch = true
         val context = getApplication<Application>()
-        _rootTestUriString.value?.let {
+        _rootTestUriString.value?.let { saved ->
+            val uri = Uri.parse(saved)
             try {
-                context.contentResolver.releasePersistableUriPermission(
-                    Uri.parse(it),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            try {
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             } catch (_: Exception) {
             }
         }
-        prefs.edit().remove("saved_root_test_uri").apply()
+        prefs.edit().remove("saved_root_test_uri").remove("saved_root_test_name").apply()
         _rootTestUriString.value = null
+        _rootFolderName.value = null
         _subFoldersList.value = emptyList()
-        _folderName.value = ""
-        _extractedItems.value = emptyList()
-        _combinedCsvContent.value = ""
-        _summaryStats.value = BatchSummaryStats()
-        _selectedItemForPreview.value = null
-        currentLoadedUris = emptyList()
-        _toastMessage.value = "Storage unmounted successfully"
+        _machineStatus.value = MachineStatus.NO_FOLDER
+        _showSyncSheet.value = false
+        _toastMessage.value = context.getString(R.string.toast_access_released)
     }
 
     fun mergeSubFolder(subFolder: TestSubFolder) {
+        if (_machineStatus.value != MachineStatus.READY) {
+            scanRootTestDirectory()
+            _toastMessage.value = getApplication<Application>().getString(R.string.toast_machine_not_ready)
+            return
+        }
         loadFolderFromUri(Uri.parse(subFolder.uriString))
         _showSyncSheet.value = false
     }
@@ -360,6 +486,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private fun processLoadedUris() {
         viewModelScope.launch(Dispatchers.IO) {
             _isProcessing.value = true
+            cancelBatch = false
             val context = getApplication<Application>()
             val target = _targetCell.value
             val total = currentLoadedUris.size
@@ -368,8 +495,9 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             var minVal = Double.MAX_VALUE
             var validCount = 0
             var numericSum = 0.0
-            currentLoadedUris.forEachIndexed { index, (name, uri) ->
-                val item = CsvParserUtil.extractCellFromCsvUri(context, uri, name, target)
+            for ((index, pair) in currentLoadedUris.withIndex()) {
+                if (cancelBatch) break
+                val item = readOneSample(context, pair.first, pair.second, target)
                 items.add(item)
                 val num = item.numericValue
                 if (item.status == ExtractionStatus.SUCCESS && num != null) {
@@ -379,6 +507,10 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     if (num < minVal) minVal = num
                 }
                 _progress.value = (index + 1).toFloat() / total
+            }
+            if (cancelBatch) {
+                _isProcessing.value = false
+                return@launch
             }
             val avg = if (validCount > 0) numericSum / validCount else 0.0
             val max = if (validCount > 0) maxVal else 0.0
@@ -392,6 +524,43 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             saveToHistoryDb(folder, items, stats, _combinedCsvContent.value)
             autoSaveToInternalAdrLog(_folderName.value, _combinedCsvContent.value)
         }
+    }
+
+    /**
+     * Reads one sample through a copy in the app cache. On the machine's drive it also refuses a file
+     * that is still changing, which is what a half-written log looks like while the instrument works.
+     */
+    private fun readOneSample(context: Context, name: String, uri: Uri, target: String): CsvSampleItem {
+        if (isOnMachine(uri) && isStillChanging(context, uri)) {
+            Thread.sleep(900)
+            if (isStillChanging(context, uri)) {
+                return CsvSampleItem(
+                    name, name, uri.toString(), "Busy", null, target, 0, "",
+                    ExtractionStatus.READ_ERROR, context.getString(R.string.error_file_busy), emptyList(),
+                )
+            }
+        }
+        val snapshot = CsvParserUtil.snapshotToCache(context, uri, name)
+            ?: return CsvSampleItem(
+                name, name, uri.toString(), "Read Error", null, target, 0, "",
+                ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
+            )
+        return try {
+            CsvParserUtil.extractCellFromCsvFile(snapshot, name, uri.toString(), target)
+        } finally {
+            snapshot.delete()
+        }
+    }
+
+    /** True when the file's size or timestamp moved between two quick looks. */
+    private fun isStillChanging(context: Context, uri: Uri): Boolean = try {
+        val doc = DocumentFile.fromSingleUri(context, uri) ?: return false
+        val first = doc.length() to doc.lastModified()
+        Thread.sleep(300)
+        val second = doc.length() to doc.lastModified()
+        first != second
+    } catch (_: Throwable) {
+        false
     }
 
     private fun autoSaveToInternalAdrLog(folderName: String, csvContent: String) {
