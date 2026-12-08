@@ -27,10 +27,6 @@ Package: `com.ELE.ADR.Merger`. Kotlin, Jetpack Compose, Room.
 
 Get the APK from the [Releases](../../releases) page.
 
-## Source recovery
-
-The original project only existed as an APK. The source here was rebuilt from it. The decompiled output and extracted resources are kept under [`recovery/`](recovery) for reference.
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
