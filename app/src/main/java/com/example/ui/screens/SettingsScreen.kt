@@ -72,6 +72,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, modifier: Mo
                 OneUiRow(
                     title = stringResource(R.string.settings_use_default),
                     summary = stringResource(R.string.settings_save_default),
+                    modifier = Modifier.padding(start = 54.dp),
                     onClick = actions.onUseDefaultSaveLocation,
                 )
             }
@@ -113,6 +114,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, modifier: Mo
                 OneUiRow(
                     title = stringResource(R.string.btn_unmount),
                     summary = stringResource(R.string.settings_unmount_desc),
+                    modifier = Modifier.padding(start = 54.dp),
                     trailing = { OneUiChevron() },
                     onClick = actions.onUnmount,
                 )
