@@ -142,7 +142,7 @@ fun UsbSyncSheet(
  * is read from the machine in this state; the user waits and taps retry.
  */
 @Composable
-private fun MachineWaitingCard(status: MachineStatus, onRetry: () -> Unit) {
+fun MachineWaitingCard(status: MachineStatus, onRetry: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = cs.primary.copy(alpha = 0.10f)) {
         Column(
