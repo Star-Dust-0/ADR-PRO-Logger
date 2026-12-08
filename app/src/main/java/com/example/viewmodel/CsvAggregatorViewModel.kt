@@ -85,6 +85,16 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private val _rootFolderName = MutableStateFlow<String?>(prefs.getString("saved_root_test_name", null))
+    val rootFolderName: StateFlow<String?> = _rootFolderName.asStateFlow()
+
+    /** The folder the user picked for saving merged CSV files. Empty means the default ADR LOG folder. */
+    private val _saveTreeUriString = MutableStateFlow<String?>(prefs.getString("save_tree_uri", null))
+    val saveTreeUriString: StateFlow<String?> = _saveTreeUriString.asStateFlow()
+
+    private val _saveLocationName = MutableStateFlow<String?>(prefs.getString("save_tree_name", null))
+    val saveLocationName: StateFlow<String?> = _saveLocationName.asStateFlow()
+
     init {
         viewModelScope.launch {
             batchDao.getAllBatches().collectLatest { _historyList.value = it }
@@ -112,6 +122,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
         prefs.edit().putString("saved_root_test_uri", uri.toString()).apply()
         _rootTestUriString.value = uri.toString()
+        _rootFolderName.value = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment
         _toastMessage.value = context.getString(R.string.toast_root_saved)
         scanRootTestDirectory()
         _showSyncSheet.value = true
@@ -134,6 +145,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     _subFoldersList.value = emptyList()
                     return@launch
                 }
+                _rootFolderName.value = root.name ?: _rootFolderName.value
+                prefs.edit().putString("saved_root_test_name", _rootFolderName.value).apply()
                 val children = root.listFiles()
                 val list = ArrayList<TestSubFolder>()
                 for (child in children) {
@@ -158,6 +171,72 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             } finally {
                 _isSyncing.value = false
             }
+        }
+    }
+
+    /** Remembers the folder merged files are written to, and keeps access to it across restarts. */
+    fun setSaveLocation(uri: Uri) {
+        val context = getApplication<Application>()
+        try {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+        }
+        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "Selected folder"
+        prefs.edit().putString("save_tree_uri", uri.toString()).putString("save_tree_name", name).apply()
+        _saveTreeUriString.value = uri.toString()
+        _saveLocationName.value = name
+        _toastMessage.value = context.getString(R.string.toast_save_location_set, name)
+    }
+
+    fun clearSaveLocation() {
+        _saveTreeUriString.value?.let {
+            try {
+                getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                    Uri.parse(it),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            } catch (_: Exception) {
+            }
+        }
+        prefs.edit().remove("save_tree_uri").remove("save_tree_name").apply()
+        _saveTreeUriString.value = null
+        _saveLocationName.value = null
+        _toastMessage.value = getApplication<Application>().getString(R.string.toast_save_location_default)
+    }
+
+    private fun writeToTree(context: Context, treeUri: Uri, fileName: String, content: String): Boolean = try {
+        val dir = DocumentFile.fromTreeUri(context, treeUri)
+        if (dir == null || !dir.exists() || !dir.canWrite()) false else {
+            dir.findFile(fileName)?.delete()
+            val file = dir.createFile("text/csv", fileName)
+            if (file == null) false else {
+                context.contentResolver.openOutputStream(file.uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                true
+            }
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** Saves the merged CSV straight into the chosen folder. False when no folder is chosen or it is unreadable. */
+    fun saveCombinedCsvToSaveLocation(context: Context): Boolean {
+        val chosen = _saveTreeUriString.value ?: return false
+        val content = _combinedCsvContent.value
+        if (content.isEmpty()) return false
+        val folder = _folderName.value.ifEmpty { "29_07_26" }
+        var safe = Regex("[^a-zA-Z0-9_\\-]").replace(folder, "_")
+        if (safe.isEmpty()) safe = "LOG"
+        val timeStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+        val fileName = "Merge_" + safe + "_" + timeStr + ".csv"
+        return if (writeToTree(context, Uri.parse(chosen), fileName, content)) {
+            _toastMessage.value = context.getString(R.string.toast_saved_to, _saveLocationName.value ?: fileName)
+            true
+        } else {
+            _toastMessage.value = context.getString(R.string.toast_save_location_unwritable)
+            false
         }
     }
 
@@ -322,6 +401,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             if (safe.isEmpty()) safe = "LOG"
             val timeStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val fileName = safe + "_" + timeStr + ".csv"
+            val chosen = _saveTreeUriString.value
+            if (chosen != null && writeToTree(getApplication(), Uri.parse(chosen), fileName, csvContent)) {
+                _toastMessage.value = getApplication<Application>().getString(
+                    R.string.toast_saved_to, _saveLocationName.value ?: "the chosen folder",
+                )
+                return
+            }
             try {
                 val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
                 val dir = File(docsDir, "ADR LOG")
