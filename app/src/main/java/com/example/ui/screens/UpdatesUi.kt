@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,7 +87,7 @@ fun UpdatesCard(ui: UpdateUi, onAutoChange: (Boolean) -> Unit, onCheck: () -> Un
         OneUiRow(
             title = stringResource(R.string.update_auto),
             summary = stringResource(R.string.update_auto_desc),
-            leading = { OneUiIconBadge(Icons.Outlined.SystemUpdate) },
+            leading = { OneUiIconBadge(Icons.Outlined.Update) },
             trailing = { OneUiSwitch(ui.auto, onAutoChange) },
         )
         OneUiDivider()

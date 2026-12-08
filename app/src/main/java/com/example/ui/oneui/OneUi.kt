@@ -149,7 +149,7 @@ fun OneUiRow(
         Column(Modifier.weight(1f)) {
             Text(
                 title, color = cs.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (summary != null) {
                 Text(summary, color = cs.onSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
