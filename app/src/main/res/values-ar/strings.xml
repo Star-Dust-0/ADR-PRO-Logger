@@ -118,4 +118,5 @@
     <string name="toast_save_location_set">تم تعيين مكان الحفظ إلى %1$s</string>
     <string name="toast_save_location_default">تم إرجاع مكان الحفظ إلى المجلد الافتراضي</string>
     <string name="toast_save_location_unwritable">تعذّرت الكتابة في هذا المجلد. اختر مجلدًا آخر.</string>
+    <string name="settings_target_cell_desc">تُقرأ القيم من الخلية %1$s</string>
 </resources>

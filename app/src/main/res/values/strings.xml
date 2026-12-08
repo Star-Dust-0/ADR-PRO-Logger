@@ -18,7 +18,7 @@
     <string name="btn_select_test_root">Select TEST Folder</string>
     <string name="btn_share">Share</string>
     <string name="btn_sync_data">Sync Data</string>
-    <string name="btn_unmount">unmount</string>
+    <string name="btn_unmount">Unmount</string>
     <string name="demo_button_tooltip">Sample Test</string>
     <string name="demo_card_desc">Creates a test folder (29_07_26) with 10 compression test samples</string>
     <string name="demo_card_title">Quick Demo with Sample Files</string>
@@ -120,4 +120,5 @@
     <string name="toast_save_location_set">Save location set to %1$s</string>
     <string name="toast_save_location_default">Save location is back to the default folder</string>
     <string name="toast_save_location_unwritable">Could not write to that folder. Pick another one.</string>
+    <string name="settings_target_cell_desc">Values are read from cell %1$s</string>
 </resources>

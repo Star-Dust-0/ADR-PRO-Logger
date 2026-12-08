@@ -86,7 +86,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, modifier: Mo
         OneUiCard {
             OneUiRow(
                 title = stringResource(R.string.settings_target_cell),
-                summary = stringResource(R.string.target_cell_label, state.targetCell),
+                summary = stringResource(R.string.settings_target_cell_desc, state.targetCell),
                 leading = { OneUiIconBadge(Icons.Filled.GridOn) },
                 trailing = { OneUiPill(stringResource(R.string.settings_change), actions.onTargetCell) },
                 onClick = actions.onTargetCell,

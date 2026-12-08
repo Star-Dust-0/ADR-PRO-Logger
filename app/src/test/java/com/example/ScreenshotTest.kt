@@ -1,6 +1,10 @@
 package com.example
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,6 +19,7 @@ import com.example.ui.screens.SettingsActions
 import com.example.ui.screens.SettingsContent
 import com.example.ui.screens.SettingsState
 import com.example.ui.screens.UpdateUi
+import com.example.ui.screens.UpdatesCard
 import com.example.ui.theme.MyApplicationTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -93,6 +98,34 @@ class ScreenshotTest {
 
     @Test
     fun settingsDark() = shot("settings_dark", dark = true) { SettingsContent(settingsState(true), SettingsActions()) }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h1900dp-xxhdpi")
+    fun homeTall() = shot("home_tall_light", dark = false) { HomeContent(homeState(false), HomeActions()) }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun settingsTall() = shot("settings_tall_light", dark = false) { SettingsContent(settingsState(false), SettingsActions()) }
+
+    @Test
+    fun updatesAvailable() = shot("updates_available_light", dark = false) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            UpdatesCard(
+                UpdateUi(current = "1.0.1", auto = true, available = "1.0.2", sizeBytes = 8_600_000L),
+                onAutoChange = {}, onCheck = {}, onAction = {},
+            )
+        }
+    }
+
+    @Test
+    fun updatesDownloading() = shot("updates_downloading_dark", dark = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            UpdatesCard(
+                UpdateUi(current = "1.0.1", auto = true, available = "1.0.2", downloadPercent = 42),
+                onAutoChange = {}, onCheck = {}, onAction = {},
+            )
+        }
+    }
 
     @Test
     fun homeEmpty() = shot("home_empty_light", dark = false) { HomeContent(HomeState(targetCell = "B9"), HomeActions()) }

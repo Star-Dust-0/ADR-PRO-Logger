@@ -111,7 +111,7 @@ fun OneUiDivider(startIndent: Dp = OneUiDims.DividerIndent) {
 @Composable
 fun OneUiIconBadge(icon: ImageVector) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -147,7 +147,10 @@ fun OneUiRow(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = cs.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(
+                title, color = cs.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             if (summary != null) {
                 Text(summary, color = cs.onSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
             }
