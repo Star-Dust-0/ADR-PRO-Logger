@@ -20,6 +20,8 @@ import com.example.ui.screens.SettingsContent
 import com.example.ui.screens.SettingsState
 import com.example.ui.screens.UpdateUi
 import com.example.ui.screens.UpdatesCard
+import com.example.data.model.MachineStatus
+import com.example.ui.components.MachineWaitingCard
 import com.example.ui.theme.MyApplicationTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -138,6 +140,13 @@ class ScreenshotTest {
     @Test
     fun disconnectDialog() = shot("disconnect_dialog_light", dark = false) {
         SettingsContent(settingsState(false).copy(showDisconnect = true), SettingsActions())
+    }
+
+    @Test
+    fun machineWaiting() = shot("machine_waiting_light", dark = false) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            MachineWaitingCard(MachineStatus.NOT_MOUNTED) {}
+        }
     }
 
     @Test

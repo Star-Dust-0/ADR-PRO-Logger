@@ -238,10 +238,9 @@ fun OneUiConfirmOverlay(
             Spacer(Modifier.height(10.dp))
             Text(body, color = cs.onSurfaceVariant, fontSize = 15.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OneUiButton(dismissLabel, onDismiss, Modifier.weight(1f), filled = false)
-                OneUiButton(confirmLabel, onConfirm, Modifier.weight(1f), filled = true)
-            }
+            OneUiButton(confirmLabel, onConfirm, Modifier.fillMaxWidth(), filled = true)
+            Spacer(Modifier.height(8.dp))
+            OneUiButton(dismissLabel, onDismiss, Modifier.fillMaxWidth(), filled = false)
         }
     }
 }
