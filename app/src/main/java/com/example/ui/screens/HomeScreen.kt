@@ -142,14 +142,6 @@ fun HomeContent(state: HomeState, actions: HomeActions, modifier: Modifier = Mod
                     stringResource(R.string.home_batch_summary, state.sampleCount, state.targetCell)
                 } else null,
                 leading = { OneUiIconBadge(Icons.Filled.GridOn) },
-                trailing = {
-                    if (state.sampleCount > 0) {
-                        OneUiButton(
-                            stringResource(R.string.btn_aggregate_now), actions.onAggregate,
-                            enabled = !state.isProcessing, icon = Icons.Filled.PlayArrow,
-                        )
-                    }
-                },
             )
             if (state.isProcessing) {
                 Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
@@ -169,6 +161,11 @@ fun HomeContent(state: HomeState, actions: HomeActions, modifier: Modifier = Mod
                     StatCell(stringResource(R.string.home_stats_max), num(state.max), Modifier.weight(1f))
                     StatCell(stringResource(R.string.home_stats_min), num(state.min), Modifier.weight(1f))
                 }
+                OneUiDivider(20.dp)
+                OneUiButton(
+                    stringResource(R.string.btn_aggregate_now), actions.onAggregate,
+                    Modifier.fillMaxWidth().padding(18.dp), enabled = !state.isProcessing, icon = Icons.Filled.PlayArrow,
+                )
             }
         }
 
