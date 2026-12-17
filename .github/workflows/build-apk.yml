@@ -30,8 +30,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          if ! gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build_debug.log; then
-            grep -E "^(e: |FAILURE:|> |Caused by:|.*error:)" build_debug.log | head -n 30 | while IFS= read -r line; do
+          if ! gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build_debug.log; then
+            grep -E "^(e: |FAILURE:|Execution failed|Caused by:|.*error:|.*ERROR:|.*Unresolved|.*Duplicate|.*failed)" build_debug.log | grep -v "^> Task" | head -n 9 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
