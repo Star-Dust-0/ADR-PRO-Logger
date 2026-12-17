@@ -1,36 +1,496 @@
 package com.example
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import com.example.ui.screens.MainHomeScreen
-import com.example.ui.screens.UpdateProgressOverlay
-import com.example.ui.theme.MyApplicationTheme
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.data.model.CsvSampleItem
+import com.example.data.model.LegacyCsvFile
+import com.example.data.model.LegacyPreviewData
+import com.example.data.model.LoggerMode
+import com.example.data.model.MachineStatus
+import com.example.databinding.ActivityMainBinding
+import com.example.databinding.DialogCsvPreviewBinding
+import com.example.databinding.SheetHistoryBinding
+import com.example.ui.SettingsActivity
+import com.example.ui.adapters.HistoryAdapter
+import com.example.ui.adapters.LegacyFileAdapter
+import com.example.ui.adapters.ProSubFolderAdapter
+import com.example.ui.adapters.SampleRowAdapter
+import com.example.utils.OpenReadOnlyTree
 import com.example.utils.UpdateChecker
 import com.example.viewmodel.CsvAggregatorViewModel
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.tabs.TabLayout
+import dev.oneuiproject.oneui.widget.SemToast
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
     private val viewModel: CsvAggregatorViewModel by viewModels()
+
+    private lateinit var proSubFolderAdapter: ProSubFolderAdapter
+    private lateinit var legacyFileAdapter: LegacyFileAdapter
+    private lateinit var sampleRowAdapter: SampleRowAdapter
+
+    private var pendingLegacyExportContent: String? = null
+    private var ignoreTabCallback = false
+
+    private val pickMachineTestsLauncher = registerForActivityResult(OpenReadOnlyTree()) { uri: Uri? ->
+        if (uri != null) {
+            if (viewModel.loggerMode.value == LoggerMode.PRO) {
+                viewModel.saveRootTestUri(uri)
+            } else {
+                viewModel.saveLegacyRootUri(uri)
+            }
+        }
+    }
+
+    private val pickLocalFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) viewModel.loadFolderFromUri(uri)
+    }
+
+    private val pickCsvFilesLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) viewModel.loadMultipleFilesFromUris(uris)
+    }
+
+    private val createProCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri != null) viewModel.writeCombinedCsvToUri(this, uri)
+    }
+
+    private val createLegacyCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        val content = pendingLegacyExportContent
+        pendingLegacyExportContent = null
+        if (uri != null && content != null) {
+            viewModel.writeTextToUri(this, uri, content)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
         UpdateChecker.init(this)
-        // At most one check a day, on open, and only when the switch in Settings is on.
         UpdateChecker.autoCheck(this)
-        setContent {
-            MyApplicationTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MainHomeScreen(viewModel)
-                    UpdateProgressOverlay()
+
+        setupAdapters()
+        setupModeTabs()
+        setupClickListeners()
+        observeState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshPreferences()
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_main, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_history -> {
+            showHistorySheet()
+            true
+        }
+        R.id.action_settings -> {
+            startActivity(Intent(this, SettingsActivity::class.java))
+            true
+        }
+        R.id.action_about -> {
+            startActivity(Intent(this, com.example.ui.AboutActivity::class.java))
+            true
+        }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    private fun setupAdapters() {
+        proSubFolderAdapter = ProSubFolderAdapter { subFolder ->
+            viewModel.mergeSubFolder(subFolder)
+        }
+        legacyFileAdapter = LegacyFileAdapter(
+            onExportClick = { file -> exportLegacy(file) },
+            onShareClick = { file -> viewModel.shareLegacyFile(this, file) },
+            onPreviewClick = { file -> viewModel.previewLegacyFile(file) },
+        )
+        sampleRowAdapter = SampleRowAdapter { item ->
+            showCellInspectorDialog(item)
+        }
+
+        binding.rvMemoryItems.layoutManager = LinearLayoutManager(this)
+        binding.rvProSamples.layoutManager = LinearLayoutManager(this)
+        binding.rvProSamples.adapter = sampleRowAdapter
+    }
+
+    private fun setupModeTabs() {
+        val initialTab = if (viewModel.loggerMode.value == LoggerMode.PRO) 0 else 1
+        ignoreTabCallback = true
+        binding.modeTabs.getTabAt(initialTab)?.select()
+        ignoreTabCallback = false
+
+        binding.modeTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (ignoreTabCallback) return
+                val mode = if (tab.position == 0) LoggerMode.PRO else LoggerMode.LEGACY
+                viewModel.setLoggerMode(mode)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+    }
+
+    private fun setupClickListeners() {
+        binding.btnSelectTestsRoot.setOnClickListener { pickMachineTestsLauncher.launch(null) }
+        binding.btnChangeMemory.setOnClickListener { pickMachineTestsLauncher.launch(null) }
+        binding.btnRefreshMemory.setOnClickListener { rescanCurrentMode() }
+        binding.btnRetryMemory.setOnClickListener { rescanCurrentMode() }
+        binding.btnDisconnectMemory.setOnClickListener { showDisconnectDialog() }
+
+        binding.btnProShare.setOnClickListener { viewModel.shareCombinedCsv(this) }
+        binding.btnProSave.setOnClickListener {
+            if (!viewModel.saveCombinedCsvToSaveLocation(this)) {
+                val folder = viewModel.folderName.value.ifEmpty { "29_07_26" }
+                val t = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                createProCsvLauncher.launch("Merge_${folder}_$t.csv")
+            }
+        }
+
+        binding.cardPickFolder.setOnClickListener { pickLocalFolderLauncher.launch(null) }
+        binding.cardPickFiles.setOnClickListener {
+            pickCsvFilesLauncher.launch(arrayOf("text/*", "text/comma-separated-values", "application/csv", "*/*"))
+        }
+        binding.cardLoadDemo.setOnClickListener {
+            if (viewModel.loggerMode.value == LoggerMode.PRO) {
+                viewModel.loadDemoFolder()
+            } else {
+                viewModel.loadDemoLegacyFiles()
+            }
+        }
+    }
+
+    private fun rescanCurrentMode() {
+        if (viewModel.loggerMode.value == LoggerMode.PRO) {
+            viewModel.scanRootTestDirectory()
+        } else {
+            viewModel.scanLegacyTestDirectory()
+        }
+    }
+
+    private fun exportLegacy(file: LegacyCsvFile) {
+        viewModel.exportLegacyFile(this, file) { fileName, content ->
+            pendingLegacyExportContent = content
+            createLegacyCsvLauncher.launch(fileName)
+        }
+    }
+
+    private fun observeState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Observe toast messages
+                launch {
+                    viewModel.toastMessage.collect { msg ->
+                        if (msg != null) {
+                            SemToast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                            viewModel.clearToast()
+                        }
+                    }
+                }
+
+                // Observe legacy CSV preview dialog
+                launch {
+                    viewModel.legacyPreview.collect { preview ->
+                        if (preview != null) {
+                            showLegacyPreviewDialog(preview)
+                            viewModel.dismissLegacyPreview()
+                        }
+                    }
+                }
+
+                // Observe LoggerMode + memory state for both modes
+                launch {
+                    combine(
+                        viewModel.loggerMode,
+                        viewModel.rootFolderName,
+                        viewModel.machineStatus,
+                        viewModel.subFoldersList,
+                        viewModel.legacyRootFolderName,
+                    ) { mode, proName, proStatus, proFolders, legacyName ->
+                        ModeMemoryHeader(mode, proName, proStatus, proFolders, legacyName)
+                    }.combine(
+                        combine(viewModel.legacyMachineStatus, viewModel.legacyFilesList) { s, f -> s to f },
+                    ) { header, (legacyStatus, legacyFiles) ->
+                        renderMemoryCard(
+                            mode = header.mode,
+                            proName = header.proName,
+                            proStatus = header.proStatus,
+                            proFolders = header.proFolders,
+                            legacyName = header.legacyName,
+                            legacyStatus = legacyStatus,
+                            legacyFiles = legacyFiles,
+                        )
+                    }.collect { }
+                }
+
+                // Observe PRO batch results
+                launch {
+                    combine(
+                        viewModel.loggerMode,
+                        viewModel.folderName,
+                        viewModel.targetCell,
+                        viewModel.isProcessing,
+                        viewModel.progress,
+                    ) { mode, folder, cell, processing, progress ->
+                        ProBatchMeta(mode, folder, cell, processing, progress)
+                    }.combine(
+                        combine(viewModel.extractedItems, viewModel.summaryStats, viewModel.combinedCsvContent) { items, stats, csv ->
+                            Triple(items, stats, csv)
+                        },
+                    ) { meta, (items, stats, csv) ->
+                        val showResults = meta.mode == LoggerMode.PRO && (meta.processing || items.isNotEmpty() || csv.isNotEmpty())
+                        binding.proResultsContainer.isVisible = showResults
+                        if (showResults) {
+                            binding.tvBatchTitle.text = meta.folder.ifEmpty { getString(R.string.home_batch_none) }
+                            binding.tvBatchSubtitle.text = getString(R.string.home_batch_summary, items.size, meta.cell)
+                            binding.batchProgressBox.isVisible = meta.processing
+                            binding.progressBatch.progress = (meta.progress * 100).toInt().coerceIn(0, 100)
+
+                            val hasResults = !meta.processing && (items.isNotEmpty() || csv.isNotEmpty())
+                            binding.statsRow.isVisible = !meta.processing && items.isNotEmpty()
+                            binding.proActionButtons.isVisible = hasResults
+                            binding.rvProSamples.isVisible = !meta.processing && items.isNotEmpty()
+
+                            binding.tvStatSamples.text = stats.totalFiles.toString()
+                            binding.tvStatAvg.text = String.format(Locale.US, "%.2f", stats.averageValue)
+                            binding.tvStatMax.text = String.format(Locale.US, "%.2f", stats.maxValue)
+                            binding.tvStatMin.text = String.format(Locale.US, "%.2f", stats.minValue)
+                            sampleRowAdapter.submitList(items)
+                        }
+                    }.collect { }
                 }
             }
         }
     }
+
+    private fun renderMemoryCard(
+        mode: LoggerMode,
+        proName: String?,
+        proStatus: MachineStatus,
+        proFolders: List<com.example.data.model.TestSubFolder>,
+        legacyName: String?,
+        legacyStatus: MachineStatus,
+        legacyFiles: List<LegacyCsvFile>,
+    ) {
+        val isPro = mode == LoggerMode.PRO
+        binding.toolbarLayout.setTitle(
+            getString(if (isPro) R.string.mode_adr_pro else R.string.mode_adr_legacy),
+            getString(if (isPro) R.string.mode_adr_pro else R.string.mode_adr_legacy),
+        )
+        binding.toolbarLayout.setSubtitle(
+            getString(if (isPro) R.string.subtitle_adr_pro else R.string.subtitle_adr_legacy),
+        )
+
+        // Update Quick Tools visibility for current mode
+        binding.cardPickFolder.isVisible = isPro
+        binding.cardPickFiles.isVisible = isPro
+        binding.cardLoadDemo.showTopDivider = isPro
+        binding.cardLoadDemo.title = getString(if (isPro) R.string.demo_card_title else R.string.legacy_demo_card_title)
+        binding.cardLoadDemo.summary = getString(if (isPro) R.string.demo_card_desc else R.string.legacy_demo_card_desc)
+
+        val folderName = if (isPro) proName else legacyName
+        val status = if (isPro) proStatus else legacyStatus
+
+        binding.sectionMemory.text = getString(
+            if (isPro) R.string.section_pro_memory else R.string.section_legacy_memory,
+        )
+
+        if (status == MachineStatus.NO_FOLDER && folderName == null) {
+            binding.memoryHeaderBar.isVisible = false
+            binding.memoryEmptySetup.isVisible = true
+            binding.memoryStatusBox.isVisible = false
+            binding.tvMemoryEmptyList.isVisible = false
+            binding.rvMemoryItems.isVisible = false
+
+            binding.tvSetupTitle.text = getString(if (isPro) R.string.sync_no_root_title else R.string.legacy_no_root_title)
+            binding.tvSetupDesc.text = getString(if (isPro) R.string.sync_no_root_desc else R.string.legacy_no_root_desc)
+            return
+        }
+
+        binding.memoryHeaderBar.isVisible = true
+        binding.memoryEmptySetup.isVisible = false
+        binding.tvMemoryFolderName.text = folderName ?: "TESTS"
+        binding.tvMemorySubtitle.text = when (status) {
+            MachineStatus.READY -> getString(R.string.memory_status_ready)
+            MachineStatus.CHECKING -> getString(R.string.machine_checking)
+            MachineStatus.NOT_MOUNTED -> getString(R.string.machine_waiting_title)
+            MachineStatus.ERROR -> getString(R.string.machine_error_title)
+            MachineStatus.NO_FOLDER -> getString(R.string.home_row_machine_off)
+        }
+
+        if (status != MachineStatus.READY) {
+            binding.memoryStatusBox.isVisible = true
+            binding.tvMemoryEmptyList.isVisible = false
+            binding.rvMemoryItems.isVisible = false
+
+            val checking = status == MachineStatus.CHECKING
+            binding.progressMemoryChecking.isVisible = checking
+            binding.btnRetryMemory.isVisible = !checking
+            binding.tvStatusTitle.text = when (status) {
+                MachineStatus.CHECKING -> getString(R.string.machine_checking)
+                MachineStatus.ERROR -> getString(R.string.machine_error_title)
+                else -> getString(R.string.machine_waiting_title)
+            }
+            binding.tvStatusDesc.isVisible = !checking
+            binding.tvStatusDesc.text = getString(
+                if (status == MachineStatus.ERROR) R.string.machine_error_desc else R.string.machine_waiting_desc,
+            )
+            return
+        }
+
+        binding.memoryStatusBox.isVisible = false
+        if (isPro) {
+            if (proFolders.isEmpty()) {
+                binding.tvMemoryEmptyList.isVisible = true
+                binding.tvMemoryEmptyList.text = getString(R.string.sync_empty_subfolders)
+                binding.rvMemoryItems.isVisible = false
+            } else {
+                binding.tvMemoryEmptyList.isVisible = false
+                binding.rvMemoryItems.isVisible = true
+                if (binding.rvMemoryItems.adapter !== proSubFolderAdapter) {
+                    binding.rvMemoryItems.adapter = proSubFolderAdapter
+                }
+                proSubFolderAdapter.submitList(proFolders)
+            }
+        } else {
+            if (legacyFiles.isEmpty()) {
+                binding.tvMemoryEmptyList.isVisible = true
+                binding.tvMemoryEmptyList.text = getString(R.string.legacy_empty_files)
+                binding.rvMemoryItems.isVisible = false
+            } else {
+                binding.tvMemoryEmptyList.isVisible = false
+                binding.rvMemoryItems.isVisible = true
+                if (binding.rvMemoryItems.adapter !== legacyFileAdapter) {
+                    binding.rvMemoryItems.adapter = legacyFileAdapter
+                }
+                legacyFileAdapter.submitList(legacyFiles)
+            }
+        }
+    }
+
+    private fun showCellInspectorDialog(item: CsvSampleItem) {
+        val dlgBinding = DialogCsvPreviewBinding.inflate(layoutInflater)
+        dlgBinding.tvPreviewMeta.text = getString(
+            R.string.inspector_dialog_extracted,
+            item.targetCell,
+            item.extractedValue,
+        )
+        val previewText = buildString {
+            item.rawPreviewGrid.forEachIndexed { idx, row ->
+                append(String.format(Locale.US, "%2d | %s\n", idx + 1, row.joinToString("  |  ")))
+            }
+        }.ifBlank { item.errorMessage ?: "-" }
+        dlgBinding.tvPreviewContent.text = previewText
+
+        AlertDialog.Builder(this)
+            .setTitle(item.fileName)
+            .setView(dlgBinding.root)
+            .setPositiveButton(R.string.btn_close, null)
+            .show()
+    }
+
+    private fun showLegacyPreviewDialog(preview: LegacyPreviewData) {
+        val dlgBinding = DialogCsvPreviewBinding.inflate(layoutInflater)
+        dlgBinding.tvPreviewMeta.text = getString(R.string.legacy_preview_rows, preview.rows.size)
+        val text = buildString {
+            preview.rows.forEachIndexed { idx, row ->
+                append(String.format(Locale.US, "%2d | %s\n", idx + 1, row.joinToString("  |  ")))
+            }
+        }.ifBlank { preview.rawContent }
+        dlgBinding.tvPreviewContent.text = text
+
+        val fileObj = LegacyCsvFile(preview.fileName, preview.uriString)
+        AlertDialog.Builder(this)
+            .setTitle(preview.fileName)
+            .setView(dlgBinding.root)
+            .setPositiveButton(R.string.btn_export) { _, _ -> exportLegacy(fileObj) }
+            .setNeutralButton(R.string.btn_share) { _, _ -> viewModel.shareLegacyFile(this, fileObj) }
+            .setNegativeButton(R.string.btn_close, null)
+            .show()
+    }
+
+    private fun showHistorySheet() {
+        val dialog = BottomSheetDialog(this)
+        val sheetBinding = SheetHistoryBinding.inflate(layoutInflater)
+        dialog.setContentView(sheetBinding.root)
+
+        val adapter = HistoryAdapter(
+            onSelect = { batch ->
+                viewModel.setLoggerMode(LoggerMode.PRO)
+                ignoreTabCallback = true
+                binding.modeTabs.getTabAt(0)?.select()
+                ignoreTabCallback = false
+                viewModel.loadHistoryBatch(batch)
+                dialog.dismiss()
+            },
+            onDelete = { id -> viewModel.deleteHistoryItem(id) },
+        )
+        sheetBinding.rvHistory.layoutManager = LinearLayoutManager(this)
+        sheetBinding.rvHistory.adapter = adapter
+
+        val job = lifecycleScope.launch {
+            viewModel.historyList.collect { list ->
+                sheetBinding.tvHistoryEmpty.isVisible = list.isEmpty()
+                sheetBinding.rvHistory.isVisible = list.isNotEmpty()
+                adapter.submitList(list)
+            }
+        }
+        dialog.setOnDismissListener { job.cancel() }
+        dialog.show()
+    }
+
+    private fun showDisconnectDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.disconnect_dialog_title)
+            .setMessage(R.string.disconnect_dialog_body)
+            .setPositiveButton(R.string.disconnect_dialog_confirm) { _, _ ->
+                viewModel.releaseMachine(viewModel.loggerMode.value)
+            }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
+    }
+
+    private data class ModeMemoryHeader(
+        val mode: LoggerMode,
+        val proName: String?,
+        val proStatus: MachineStatus,
+        val proFolders: List<com.example.data.model.TestSubFolder>,
+        val legacyName: String?,
+    )
+
+    private data class ProBatchMeta(
+        val mode: LoggerMode,
+        val folder: String,
+        val cell: String,
+        val processing: Boolean,
+        val progress: Float,
+    )
 }

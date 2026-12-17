@@ -138,4 +138,31 @@
     <string name="machine_retry">Retry</string>
     <string name="error_file_busy">The machine is still writing this file</string>
     <string name="error_copy_failed">Could not copy this file from the machine</string>
+
+    <!-- OneUI Redesign & Dual Mode (ADR LOGER PRO / ADR LOGER) -->
+    <string name="mode_adr_pro">ADR LOGER PRO</string>
+    <string name="mode_adr_legacy">ADR LOGER</string>
+    <string name="subtitle_adr_pro">Merge individual sample CSVs from TESTS folders</string>
+    <string name="subtitle_adr_legacy">Export daily CSV sheets directly from TESTS memory</string>
+    <string name="section_logger_memory">Logger Memory (TESTS)</string>
+    <string name="section_pro_memory">ADR LOGER PRO · TESTS Folders</string>
+    <string name="section_legacy_memory">ADR LOGER · Daily CSV Files</string>
+    <string name="section_other_sources">Other Options</string>
+    <string name="btn_merge">Merge</string>
+    <string name="btn_export">Export</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="memory_status_ready">Read-only · Connected</string>
+    <string name="legacy_no_root_title">Select ADR LOGER TESTS Folder</string>
+    <string name="legacy_no_root_desc">Pick the TESTS folder on the old ADR LOGER drive. Ready daily files like 17_12_26.CSV will appear here for one-tap export.</string>
+    <string name="legacy_empty_files">No CSV files found inside the TESTS folder</string>
+    <string name="legacy_file_meta">%1$s · Tap to preview</string>
+    <string name="legacy_file_tap_preview">Tap to preview</string>
+    <string name="legacy_preview_rows">Showing first %1$d rows (ready to export)</string>
+    <string name="legacy_demo_card_title">Demo Daily CSV Files</string>
+    <string name="legacy_demo_card_desc">Load sample ADR LOGER daily files (17_12_26.CSV) to try preview &amp; export</string>
+    <string name="legacy_demo_loaded">Loaded demo ADR LOGER daily files</string>
+    <string name="toast_exported_to">Exported %1$s to %2$s</string>
+    <string name="settings_pro_folder">ADR LOGER PRO · TESTS folder</string>
+    <string name="settings_legacy_folder">ADR LOGER · TESTS folder</string>
+    <string name="about_app_desc">Supports ADR LOGER PRO (merge sample CSVs) and legacy ADR LOGER (direct daily CSV export).</string>
 </resources>
