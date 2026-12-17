@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
       - name: Restore signing keystore
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build_debug.log; then
-            grep -A 2 -iE "(^e: |error:|suggestion:|unresolved|duplicate|cannot find)" build_debug.log | grep -v "^> Task" | tr '\n' ' ' | fold -s -w 240 | head -n 8 | while IFS= read -r line; do
+            tail -n 25 build_debug.log | tr '\n' ' ' | fold -s -w 240 | head -n 8 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
