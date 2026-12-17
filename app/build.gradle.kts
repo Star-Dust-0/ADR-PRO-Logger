@@ -10,7 +10,7 @@ android {
 
   defaultConfig {
     applicationId = "com.ELE.ADR.Merger"
-    minSdk = 24
+    minSdk = 26
     targetSdk = 36
     versionCode = 4
     versionName = "2.0.0"
