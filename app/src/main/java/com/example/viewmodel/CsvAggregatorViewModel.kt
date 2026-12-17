@@ -20,6 +20,9 @@ import com.example.data.db.BatchHistoryEntity
 import com.example.data.model.BatchSummaryStats
 import com.example.data.model.CsvSampleItem
 import com.example.data.model.ExtractionStatus
+import com.example.data.model.LegacyCsvFile
+import com.example.data.model.LegacyPreviewData
+import com.example.data.model.LoggerMode
 import com.example.data.model.MachineStatus
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -37,17 +41,43 @@ import java.util.Locale
 
 class CsvAggregatorViewModel(application: Application) : AndroidViewModel(application) {
 
+    companion object {
+        const val PREFS_NAME = "ele_adr_pro_prefs"
+        const val KEY_LOGGER_MODE = "logger_mode"
+        const val KEY_TARGET_CELL = "target_cell"
+        const val KEY_OUTPUT_FORMAT = "output_format"
+        const val KEY_PRO_ROOT_URI = "saved_root_test_uri"
+        const val KEY_PRO_ROOT_NAME = "saved_root_test_name"
+        const val KEY_LEGACY_ROOT_URI = "saved_legacy_root_uri"
+        const val KEY_LEGACY_ROOT_NAME = "saved_legacy_root_name"
+        const val KEY_SAVE_TREE_URI = "save_tree_uri"
+        const val KEY_SAVE_TREE_NAME = "save_tree_name"
+    }
+
     private val db = AppDatabase.getDatabase(application)
     private val batchDao = db.batchDao()
+    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _folderName = MutableStateFlow("")
-    val folderName: StateFlow<String> = _folderName.asStateFlow()
+    // --- Mode selection (ADR LOGER PRO vs ADR LOGER) ---
+    private val _loggerMode = MutableStateFlow(readSavedMode())
+    val loggerMode: StateFlow<LoggerMode> = _loggerMode.asStateFlow()
 
-    private val _targetCell = MutableStateFlow("B9")
+    // --- Shared preferences / settings ---
+    private val _targetCell = MutableStateFlow(prefs.getString(KEY_TARGET_CELL, "B9") ?: "B9")
     val targetCell: StateFlow<String> = _targetCell.asStateFlow()
 
-    private val _outputFormat = MutableStateFlow(OutputFormat.SINGLE_COLUMN_ONLY)
+    private val _outputFormat = MutableStateFlow(readSavedOutputFormat())
     val outputFormat: StateFlow<OutputFormat> = _outputFormat.asStateFlow()
+
+    private val _saveTreeUriString = MutableStateFlow<String?>(prefs.getString(KEY_SAVE_TREE_URI, null))
+    val saveTreeUriString: StateFlow<String?> = _saveTreeUriString.asStateFlow()
+
+    private val _saveLocationName = MutableStateFlow<String?>(prefs.getString(KEY_SAVE_TREE_NAME, null))
+    val saveLocationName: StateFlow<String?> = _saveLocationName.asStateFlow()
+
+    // --- ADR LOGER PRO state ---
+    private val _folderName = MutableStateFlow("")
+    val folderName: StateFlow<String> = _folderName.asStateFlow()
 
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
@@ -64,9 +94,45 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private val _combinedCsvContent = MutableStateFlow("")
     val combinedCsvContent: StateFlow<String> = _combinedCsvContent.asStateFlow()
 
-    private val _selectedItemForPreview = MutableStateFlow<CsvSampleItem?>(null)
-    val selectedItemForPreview: StateFlow<CsvSampleItem?> = _selectedItemForPreview.asStateFlow()
+    private val _rootTestUriString = MutableStateFlow<String?>(prefs.getString(KEY_PRO_ROOT_URI, null))
+    val rootTestUriString: StateFlow<String?> = _rootTestUriString.asStateFlow()
 
+    private val _rootFolderName = MutableStateFlow<String?>(prefs.getString(KEY_PRO_ROOT_NAME, null))
+    val rootFolderName: StateFlow<String?> = _rootFolderName.asStateFlow()
+
+    private val _subFoldersList = MutableStateFlow<List<TestSubFolder>>(emptyList())
+    val subFoldersList: StateFlow<List<TestSubFolder>> = _subFoldersList.asStateFlow()
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    private val _machineStatus = MutableStateFlow(
+        if (_rootTestUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
+    )
+    val machineStatus: StateFlow<MachineStatus> = _machineStatus.asStateFlow()
+
+    // --- ADR LOGER (Legacy) state ---
+    private val _legacyRootUriString = MutableStateFlow<String?>(prefs.getString(KEY_LEGACY_ROOT_URI, null))
+    val legacyRootUriString: StateFlow<String?> = _legacyRootUriString.asStateFlow()
+
+    private val _legacyRootFolderName = MutableStateFlow<String?>(prefs.getString(KEY_LEGACY_ROOT_NAME, null))
+    val legacyRootFolderName: StateFlow<String?> = _legacyRootFolderName.asStateFlow()
+
+    private val _legacyFilesList = MutableStateFlow<List<LegacyCsvFile>>(emptyList())
+    val legacyFilesList: StateFlow<List<LegacyCsvFile>> = _legacyFilesList.asStateFlow()
+
+    private val _isLegacySyncing = MutableStateFlow(false)
+    val isLegacySyncing: StateFlow<Boolean> = _isLegacySyncing.asStateFlow()
+
+    private val _legacyMachineStatus = MutableStateFlow(
+        if (_legacyRootUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
+    )
+    val legacyMachineStatus: StateFlow<MachineStatus> = _legacyMachineStatus.asStateFlow()
+
+    private val _legacyPreview = MutableStateFlow<LegacyPreviewData?>(null)
+    val legacyPreview: StateFlow<LegacyPreviewData?> = _legacyPreview.asStateFlow()
+
+    // --- History & Toast ---
     private val _historyList = MutableStateFlow<List<BatchHistoryEntity>>(emptyList())
     val historyList: StateFlow<List<BatchHistoryEntity>> = _historyList.asStateFlow()
 
@@ -74,77 +140,107 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
     private var currentLoadedUris: List<Pair<String, Uri>> = emptyList()
-
-    private val prefs = application.getSharedPreferences("ele_adr_pro_prefs", Context.MODE_PRIVATE)
-
-    private val _rootTestUriString = MutableStateFlow<String?>(prefs.getString("saved_root_test_uri", null))
-    val rootTestUriString: StateFlow<String?> = _rootTestUriString.asStateFlow()
-
-    private val _subFoldersList = MutableStateFlow<List<TestSubFolder>>(emptyList())
-    val subFoldersList: StateFlow<List<TestSubFolder>> = _subFoldersList.asStateFlow()
-
-    private val _showSyncSheet = MutableStateFlow(false)
-    val showSyncSheet: StateFlow<Boolean> = _showSyncSheet.asStateFlow()
-
-    private val _isSyncing = MutableStateFlow(false)
-    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
-
-    /** How ready the machine's OTG drive is. Nothing is read until this says READY. */
-    private val _machineStatus = MutableStateFlow(
-        if (_rootTestUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
-    )
-    val machineStatus: StateFlow<MachineStatus> = _machineStatus.asStateFlow()
-
     @Volatile private var cancelBatch = false
-
-    private val _rootFolderName = MutableStateFlow<String?>(prefs.getString("saved_root_test_name", null))
-    val rootFolderName: StateFlow<String?> = _rootFolderName.asStateFlow()
-
-    /** The folder the user picked for saving merged CSV files. Empty means the default ADR LOG folder. */
-    private val _saveTreeUriString = MutableStateFlow<String?>(prefs.getString("save_tree_uri", null))
-    val saveTreeUriString: StateFlow<String?> = _saveTreeUriString.asStateFlow()
-
-    private val _saveLocationName = MutableStateFlow<String?>(prefs.getString("save_tree_name", null))
-    val saveLocationName: StateFlow<String?> = _saveLocationName.asStateFlow()
 
     init {
         viewModelScope.launch {
             batchDao.getAllBatches().collectLatest { _historyList.value = it }
         }
         // Nothing on the machine is touched when the app opens: no scan, no listing, no read.
-        migrateRootGrantToReadOnly()
+        migrateRootGrantToReadOnly(_rootTestUriString.value)
+        migrateRootGrantToReadOnly(_legacyRootUriString.value)
     }
 
-    fun openSyncSheet() {
-        _showSyncSheet.value = true
-        scanRootTestDirectory()
+    private fun readSavedMode(): LoggerMode {
+        val raw = prefs.getString(KEY_LOGGER_MODE, LoggerMode.PRO.name)
+        return try {
+            LoggerMode.valueOf(raw ?: LoggerMode.PRO.name)
+        } catch (_: Exception) {
+            LoggerMode.PRO
+        }
     }
 
-    fun dismissSyncSheet() {
-        _showSyncSheet.value = false
+    private fun readSavedOutputFormat(): OutputFormat {
+        val raw = prefs.getString(KEY_OUTPUT_FORMAT, OutputFormat.SINGLE_COLUMN_ONLY.name)
+        return try {
+            OutputFormat.valueOf(raw ?: OutputFormat.SINGLE_COLUMN_ONLY.name)
+        } catch (_: Exception) {
+            OutputFormat.SINGLE_COLUMN_ONLY
+        }
     }
+
+    fun setLoggerMode(mode: LoggerMode) {
+        if (_loggerMode.value == mode) return
+        _loggerMode.value = mode
+        prefs.edit().putString(KEY_LOGGER_MODE, mode.name).apply()
+    }
+
+    /** Re-syncs settings edited inside SettingsActivity. */
+    fun refreshPreferences() {
+        val newCell = prefs.getString(KEY_TARGET_CELL, "B9") ?: "B9"
+        val cellChanged = newCell != _targetCell.value
+        _targetCell.value = newCell
+
+        val newFormat = readSavedOutputFormat()
+        val formatChanged = newFormat != _outputFormat.value
+        _outputFormat.value = newFormat
+
+        _saveTreeUriString.value = prefs.getString(KEY_SAVE_TREE_URI, null)
+        _saveLocationName.value = prefs.getString(KEY_SAVE_TREE_NAME, null)
+
+        val newProUri = prefs.getString(KEY_PRO_ROOT_URI, null)
+        if (newProUri != _rootTestUriString.value) {
+            _rootTestUriString.value = newProUri
+            _rootFolderName.value = prefs.getString(KEY_PRO_ROOT_NAME, null)
+            if (newProUri == null) {
+                _subFoldersList.value = emptyList()
+                _machineStatus.value = MachineStatus.NO_FOLDER
+            } else {
+                _machineStatus.value = MachineStatus.NOT_MOUNTED
+            }
+        }
+
+        val newLegacyUri = prefs.getString(KEY_LEGACY_ROOT_URI, null)
+        if (newLegacyUri != _legacyRootUriString.value) {
+            _legacyRootUriString.value = newLegacyUri
+            _legacyRootFolderName.value = prefs.getString(KEY_LEGACY_ROOT_NAME, null)
+            if (newLegacyUri == null) {
+                _legacyFilesList.value = emptyList()
+                _legacyMachineStatus.value = MachineStatus.NO_FOLDER
+            } else {
+                _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
+            }
+        }
+
+        if (cellChanged && currentLoadedUris.isNotEmpty()) {
+            processLoadedUris()
+        } else if (formatChanged && _extractedItems.value.isNotEmpty()) {
+            rebuildCombinedCsv()
+        }
+    }
+
+    fun clearToast() {
+        _toastMessage.value = null
+    }
+
+    // =========================================================================
+    // ADR LOGER PRO: Machine TEST folder scanning & merging
+    // =========================================================================
 
     fun saveRootTestUri(uri: Uri) {
         val context = getApplication<Application>()
         takeReadOnlyGrant(context, uri)
-        prefs.edit().putString("saved_root_test_uri", uri.toString()).apply()
+        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
+        prefs.edit()
+            .putString(KEY_PRO_ROOT_URI, uri.toString())
+            .putString(KEY_PRO_ROOT_NAME, name)
+            .apply()
         _rootTestUriString.value = uri.toString()
-        _rootFolderName.value = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment
+        _rootFolderName.value = name
         _toastMessage.value = context.getString(R.string.toast_root_saved)
         scanRootTestDirectory()
-        _showSyncSheet.value = true
     }
 
-    fun clearRootTestUri() {
-        prefs.edit().remove("saved_root_test_uri").apply()
-        _rootTestUriString.value = null
-        _subFoldersList.value = emptyList()
-    }
-
-    /**
-     * Lists the machine's folders, but only once the phone reports the drive as mounted and stable.
-     * Tapping Sync while OTG is still mounting is exactly the case this refuses to act on.
-     */
     fun scanRootTestDirectory() {
         val uriStr = _rootTestUriString.value
         if (uriStr == null) {
@@ -168,24 +264,22 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     _subFoldersList.value = emptyList()
                     return@launch
                 }
+                val scanDir = resolveTestsSubdirIfPresent(root)
                 _rootFolderName.value = root.name ?: _rootFolderName.value
-                prefs.edit().putString("saved_root_test_name", _rootFolderName.value).apply()
-                val children = root.listFiles()
+                prefs.edit().putString(KEY_PRO_ROOT_NAME, _rootFolderName.value).apply()
+
+                val children = scanDir.listFiles()
                 val list = ArrayList<TestSubFolder>()
                 for (child in children) {
                     if (child.isDirectory) {
-                        val count = child.listFiles().count { f ->
-                            f.isFile && (f.name?.endsWith(".csv", true) == true || f.name?.endsWith(".txt", true) == true)
-                        }
+                        val count = child.listFiles().count { isCsvOrTxt(it) }
                         list.add(TestSubFolder(child.name ?: "Un-named", child.uri.toString(), count, child.lastModified()))
                     }
                 }
                 if (list.isEmpty()) {
-                    val count = children.count { f ->
-                        f.isFile && (f.name?.endsWith(".csv", true) == true || f.name?.endsWith(".txt", true) == true)
-                    }
+                    val count = children.count { isCsvOrTxt(it) }
                     if (count > 0) {
-                        list.add(TestSubFolder(root.name ?: "TEST", root.uri.toString(), count, root.lastModified()))
+                        list.add(TestSubFolder(scanDir.name ?: "TESTS", scanDir.uri.toString(), count, scanDir.lastModified()))
                     }
                 }
                 _subFoldersList.value = list.sortedWith(CsvParserUtil.dateComparatorNewestFirst())
@@ -199,7 +293,245 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** Takes a persistable grant that can only read, and gives up any write access already held. */
+    fun mergeSubFolder(subFolder: TestSubFolder) {
+        if (_machineStatus.value != MachineStatus.READY) {
+            scanRootTestDirectory()
+            _toastMessage.value = getApplication<Application>().getString(R.string.toast_machine_not_ready)
+            return
+        }
+        loadFolderFromUri(Uri.parse(subFolder.uriString))
+    }
+
+    // =========================================================================
+    // ADR LOGER (Legacy): Direct daily CSV files inside TESTS (no merging!)
+    // =========================================================================
+
+    fun saveLegacyRootUri(uri: Uri) {
+        val context = getApplication<Application>()
+        takeReadOnlyGrant(context, uri)
+        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
+        prefs.edit()
+            .putString(KEY_LEGACY_ROOT_URI, uri.toString())
+            .putString(KEY_LEGACY_ROOT_NAME, name)
+            .apply()
+        _legacyRootUriString.value = uri.toString()
+        _legacyRootFolderName.value = name
+        _toastMessage.value = context.getString(R.string.toast_root_saved)
+        scanLegacyTestDirectory()
+    }
+
+    fun scanLegacyTestDirectory() {
+        val uriStr = _legacyRootUriString.value
+        if (uriStr == null) {
+            _legacyMachineStatus.value = MachineStatus.NO_FOLDER
+            _legacyFilesList.value = emptyList()
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _isLegacySyncing.value = true
+            _legacyMachineStatus.value = MachineStatus.CHECKING
+            val context = getApplication<Application>()
+            try {
+                if (!waitForMachineVolume(context, Uri.parse(uriStr))) {
+                    _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
+                    _legacyFilesList.value = emptyList()
+                    return@launch
+                }
+                val root = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
+                if (root == null || !root.exists() || !root.isDirectory) {
+                    _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
+                    _legacyFilesList.value = emptyList()
+                    return@launch
+                }
+                val scanDir = resolveTestsSubdirIfPresent(root)
+                _legacyRootFolderName.value = root.name ?: _legacyRootFolderName.value
+                prefs.edit().putString(KEY_LEGACY_ROOT_NAME, _legacyRootFolderName.value).apply()
+
+                val files = scanDir.listFiles()
+                    .filter { isCsvOrTxt(it) }
+                    .map { doc ->
+                        LegacyCsvFile(
+                            fileName = doc.name ?: "log.CSV",
+                            uriString = doc.uri.toString(),
+                            sizeBytes = doc.length(),
+                            lastModified = doc.lastModified(),
+                        )
+                    }
+                    .sortedWith(CsvParserUtil.legacyFileDateComparatorNewestFirst())
+
+                _legacyFilesList.value = files
+                _legacyMachineStatus.value = MachineStatus.READY
+            } catch (_: Exception) {
+                _legacyFilesList.value = emptyList()
+                _legacyMachineStatus.value = MachineStatus.ERROR
+            } finally {
+                _isLegacySyncing.value = false
+            }
+        }
+    }
+
+    fun loadDemoLegacyFiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            val demoFiles = CsvParserUtil.createDemoLegacyFiles(context)
+            _legacyFilesList.value = demoFiles.map { f ->
+                LegacyCsvFile(
+                    fileName = f.name,
+                    uriString = Uri.fromFile(f).toString(),
+                    sizeBytes = f.length(),
+                    lastModified = f.lastModified(),
+                )
+            }.sortedWith(CsvParserUtil.legacyFileDateComparatorNewestFirst())
+            _legacyMachineStatus.value = MachineStatus.READY
+            _legacyRootFolderName.value = "TESTS (Demo)"
+            _toastMessage.value = context.getString(R.string.legacy_demo_loaded)
+        }
+    }
+
+    /** Safely copies a legacy CSV file via app cache and opens a preview. */
+    fun previewLegacyFile(file: LegacyCsvFile) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            val uri = Uri.parse(file.uriString)
+            if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
+                Thread.sleep(900)
+                if (isStillChanging(context, uri)) {
+                    _toastMessage.value = context.getString(R.string.error_file_busy)
+                    return@launch
+                }
+            }
+            val snapshot = snapshotUriOrLocalFile(context, uri, file.fileName)
+            if (snapshot == null) {
+                _toastMessage.value = context.getString(R.string.error_copy_failed)
+                return@launch
+            }
+            try {
+                val (raw, rows) = CsvParserUtil.readCsvPreview(snapshot)
+                _legacyPreview.value = LegacyPreviewData(file.fileName, file.uriString, raw, rows)
+            } catch (_: Throwable) {
+                _toastMessage.value = context.getString(R.string.error_copy_failed)
+            } finally {
+                if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
+            }
+        }
+    }
+
+    fun dismissLegacyPreview() {
+        _legacyPreview.value = null
+    }
+
+    /**
+     * Exports a pre-aggregated legacy CSV file directly from logger memory to the phone's Save Location
+     * (or Documents/ADR LOG). If public storage is restricted, invokes [onNeedSafCreate] on main thread.
+     */
+    fun exportLegacyFile(
+        context: Context,
+        file: LegacyCsvFile,
+        onNeedSafCreate: (fileName: String, content: String) -> Unit,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = Uri.parse(file.uriString)
+            if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
+                Thread.sleep(900)
+                if (isStillChanging(context, uri)) {
+                    _toastMessage.value = context.getString(R.string.error_file_busy)
+                    return@launch
+                }
+            }
+            val snapshot = snapshotUriOrLocalFile(context, uri, file.fileName)
+            if (snapshot == null) {
+                _toastMessage.value = context.getString(R.string.error_copy_failed)
+                return@launch
+            }
+            val content = try {
+                snapshot.readText(Charsets.UTF_8)
+            } catch (_: Throwable) {
+                _toastMessage.value = context.getString(R.string.error_copy_failed)
+                return@launch
+            } finally {
+                if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
+            }
+
+            val outName = ensureCsvExtension(file.fileName)
+            val chosen = _saveTreeUriString.value
+            if (chosen != null && writeToTree(context, Uri.parse(chosen), outName, content)) {
+                _toastMessage.value = context.getString(R.string.toast_exported_to, outName, _saveLocationName.value ?: "ADR LOG")
+                return@launch
+            }
+            if (saveToPublicAdrLog(outName, content)) {
+                _toastMessage.value = context.getString(R.string.toast_exported_to, outName, "Documents/ADR LOG")
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                onNeedSafCreate(outName, content)
+            }
+        }
+    }
+
+    /** Shares a legacy CSV file directly using a safe cache copy + FileProvider. */
+    fun shareLegacyFile(context: Context, file: LegacyCsvFile) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = Uri.parse(file.uriString)
+            val snapshot = snapshotUriOrLocalFile(context, uri, file.fileName)
+            if (snapshot == null) {
+                _toastMessage.value = context.getString(R.string.error_copy_failed)
+                return@launch
+            }
+            try {
+                val shareFile = File(context.cacheDir, ensureCsvExtension(file.fileName))
+                snapshot.copyTo(shareFile, overwrite = true)
+                val shareUri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", shareFile)
+                withContext(Dispatchers.Main) {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/csv"
+                        putExtra(Intent.EXTRA_SUBJECT, file.fileName)
+                        putExtra(Intent.EXTRA_STREAM, shareUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.btn_share)))
+                }
+            } catch (e: Exception) {
+                _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
+            } finally {
+                if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
+            }
+        }
+    }
+
+    fun writeTextToUri(context: Context, destUri: Uri, content: String) {
+        try {
+            context.contentResolver.openOutputStream(destUri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            _toastMessage.value = context.getString(R.string.toast_save_success)
+        } catch (e: Exception) {
+            _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
+        }
+    }
+
+    private fun ensureCsvExtension(name: String): String =
+        if (name.endsWith(".csv", ignoreCase = true)) name else "$name.csv"
+
+    private fun snapshotUriOrLocalFile(context: Context, uri: Uri, fileName: String): File? {
+        if (uri.scheme == "file") {
+            val f = File(uri.path ?: return null)
+            return if (f.exists() && f.isFile) f else null
+        }
+        return CsvParserUtil.snapshotToCache(context, uri, fileName)
+    }
+
+    /** If the user picked the drive root instead of TESTS/TEST directly, step into TESTS/TEST automatically. */
+    private fun resolveTestsSubdirIfPresent(root: DocumentFile): DocumentFile {
+        val rootName = root.name?.uppercase(Locale.ROOT) ?: ""
+        if (rootName == "TESTS" || rootName == "TEST") return root
+        val sub = root.listFiles().firstOrNull {
+            it.isDirectory && (it.name.equals("TESTS", ignoreCase = true) || it.name.equals("TEST", ignoreCase = true))
+        }
+        return sub ?: root
+    }
+
+    // =========================================================================
+    // Shared OTG Safety Helpers
+    // =========================================================================
+
     private fun takeReadOnlyGrant(context: Context, uri: Uri) {
         try {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -211,9 +543,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** Older builds asked for read and write on the machine folder. Drop the write half, keep reading. */
-    private fun migrateRootGrantToReadOnly() {
-        val saved = _rootTestUriString.value ?: return
+    private fun migrateRootGrantToReadOnly(saved: String?) {
+        saved ?: return
         val context = getApplication<Application>()
         val uri = Uri.parse(saved)
         try {
@@ -231,10 +562,6 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         null
     }
 
-    /**
-     * Waits until Android reports the drive mounted and it stays that way, then checks the folder is
-     * readable. Returns false instead of touching a volume that is still being brought up.
-     */
     private fun waitForMachineVolume(context: Context, treeUri: Uri): Boolean {
         val volumeId = volumeIdOf(treeUri)
         val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
@@ -269,26 +596,60 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private fun isSameVolumeAsMachine(uri: Uri): Boolean {
-        val machine = _rootTestUriString.value ?: return false
         val a = volumeIdOf(uri) ?: return false
-        val b = volumeIdOf(Uri.parse(machine)) ?: return false
-        return a == b
+        val machines = listOfNotNull(_rootTestUriString.value, _legacyRootUriString.value)
+        return machines.any { volumeIdOf(Uri.parse(it)) == a }
     }
 
-    private fun isOnMachine(uri: Uri): Boolean {
-        val machine = _rootTestUriString.value ?: return false
-        val machineVolume = volumeIdOf(Uri.parse(machine)) ?: return false
-        return try {
-            DocumentsContract.getDocumentId(uri).startsWith(machineVolume + ":")
-        } catch (_: Throwable) {
-            false
+    private fun isOnAnyMachine(uri: Uri): Boolean {
+        val machines = listOfNotNull(_rootTestUriString.value, _legacyRootUriString.value)
+        return machines.any { saved ->
+            val vol = volumeIdOf(Uri.parse(saved)) ?: return@any false
+            try {
+                DocumentsContract.getDocumentId(uri).startsWith("$vol:")
+            } catch (_: Throwable) {
+                false
+            }
         }
     }
 
-    /** Remembers the folder merged files are written to, and keeps access to it across restarts. */
+    fun releaseMachine(mode: LoggerMode = _loggerMode.value) {
+        cancelBatch = true
+        val context = getApplication<Application>()
+        val savedUri = if (mode == LoggerMode.PRO) _rootTestUriString.value else _legacyRootUriString.value
+        savedUri?.let { saved ->
+            val uri = Uri.parse(saved)
+            try {
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            try {
+                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+        }
+        if (mode == LoggerMode.PRO) {
+            prefs.edit().remove(KEY_PRO_ROOT_URI).remove(KEY_PRO_ROOT_NAME).apply()
+            _rootTestUriString.value = null
+            _rootFolderName.value = null
+            _subFoldersList.value = emptyList()
+            _machineStatus.value = MachineStatus.NO_FOLDER
+        } else {
+            prefs.edit().remove(KEY_LEGACY_ROOT_URI).remove(KEY_LEGACY_ROOT_NAME).apply()
+            _legacyRootUriString.value = null
+            _legacyRootFolderName.value = null
+            _legacyFilesList.value = emptyList()
+            _legacyMachineStatus.value = MachineStatus.NO_FOLDER
+        }
+        _toastMessage.value = context.getString(R.string.toast_access_released)
+    }
+
+    // =========================================================================
+    // Saving & Settings
+    // =========================================================================
+
     fun setSaveLocation(uri: Uri) {
         val context = getApplication<Application>()
-        // The machine's drive is read-only for this app, so merged files never go back onto it.
         if (isSameVolumeAsMachine(uri)) {
             _toastMessage.value = context.getString(R.string.toast_save_location_machine)
             return
@@ -301,7 +662,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         } catch (_: Exception) {
         }
         val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "Selected folder"
-        prefs.edit().putString("save_tree_uri", uri.toString()).putString("save_tree_name", name).apply()
+        prefs.edit().putString(KEY_SAVE_TREE_URI, uri.toString()).putString(KEY_SAVE_TREE_NAME, name).apply()
         _saveTreeUriString.value = uri.toString()
         _saveLocationName.value = name
         _toastMessage.value = context.getString(R.string.toast_save_location_set, name)
@@ -317,7 +678,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             } catch (_: Exception) {
             }
         }
-        prefs.edit().remove("save_tree_uri").remove("save_tree_name").apply()
+        prefs.edit().remove(KEY_SAVE_TREE_URI).remove(KEY_SAVE_TREE_NAME).apply()
         _saveTreeUriString.value = null
         _saveLocationName.value = null
         _toastMessage.value = getApplication<Application>().getString(R.string.toast_save_location_default)
@@ -337,7 +698,26 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         false
     }
 
-    /** Saves the merged CSV straight into the chosen folder. False when no folder is chosen or it is unreadable. */
+    private fun saveToPublicAdrLog(fileName: String, content: String): Boolean {
+        return try {
+            val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            val dir = File(docsDir, "ADR LOG")
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, fileName).writeText(content, Charsets.UTF_8)
+            true
+        } catch (_: Exception) {
+            try {
+                val downDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                val dir = File(downDir, "ADR LOG")
+                if (!dir.exists()) dir.mkdirs()
+                File(dir, fileName).writeText(content, Charsets.UTF_8)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     fun saveCombinedCsvToSaveLocation(context: Context): Boolean {
         val chosen = _saveTreeUriString.value ?: return false
         val content = _combinedCsvContent.value
@@ -346,7 +726,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         var safe = Regex("[^a-zA-Z0-9_\\-]").replace(folder, "_")
         if (safe.isEmpty()) safe = "LOG"
         val timeStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-        val fileName = "Merge_" + safe + "_" + timeStr + ".csv"
+        val fileName = "Merge_${safe}_$timeStr.csv"
         return if (writeToTree(context, Uri.parse(chosen), fileName, content)) {
             _toastMessage.value = context.getString(R.string.toast_saved_to, _saveLocationName.value ?: fileName)
             true
@@ -356,62 +736,22 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /**
-     * "Finish and disconnect": stops any read in flight, drops this app's grant on the machine's
-     * folder and keeps the results on screen. The app cannot unmount the drive - Android owns that
-     * mount - so it says plainly that the drive has to be ejected from the phone before unplugging.
-     */
-    fun releaseMachine() {
-        cancelBatch = true
-        val context = getApplication<Application>()
-        _rootTestUriString.value?.let { saved ->
-            val uri = Uri.parse(saved)
-            try {
-                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {
-            }
-            try {
-                context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            } catch (_: Exception) {
-            }
-        }
-        prefs.edit().remove("saved_root_test_uri").remove("saved_root_test_name").apply()
-        _rootTestUriString.value = null
-        _rootFolderName.value = null
-        _subFoldersList.value = emptyList()
-        _machineStatus.value = MachineStatus.NO_FOLDER
-        _showSyncSheet.value = false
-        _toastMessage.value = context.getString(R.string.toast_access_released)
-    }
-
-    fun mergeSubFolder(subFolder: TestSubFolder) {
-        if (_machineStatus.value != MachineStatus.READY) {
-            scanRootTestDirectory()
-            _toastMessage.value = getApplication<Application>().getString(R.string.toast_machine_not_ready)
-            return
-        }
-        loadFolderFromUri(Uri.parse(subFolder.uriString))
-        _showSyncSheet.value = false
-    }
-
     fun setTargetCell(cell: String) {
-        val clean = cell.trim().uppercase(Locale.ROOT)
-        _targetCell.value = if (clean.isEmpty()) "B9" else clean
+        val clean = cell.trim().uppercase(Locale.ROOT).ifEmpty { "B9" }
+        _targetCell.value = clean
+        prefs.edit().putString(KEY_TARGET_CELL, clean).apply()
         if (currentLoadedUris.isNotEmpty()) processLoadedUris()
     }
 
     fun setOutputFormat(format: OutputFormat) {
         _outputFormat.value = format
+        prefs.edit().putString(KEY_OUTPUT_FORMAT, format.name).apply()
         rebuildCombinedCsv()
     }
 
-    fun clearToast() {
-        _toastMessage.value = null
-    }
-
-    fun selectItemForPreview(item: CsvSampleItem?) {
-        _selectedItemForPreview.value = item
-    }
+    // =========================================================================
+    // ADR LOGER PRO: Batch loading, extraction, and export
+    // =========================================================================
 
     private fun isCsvOrTxt(f: DocumentFile): Boolean =
         f.isFile && (f.name?.endsWith(".csv", true) == true || f.name?.endsWith(".txt", true) == true)
@@ -526,12 +866,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /**
-     * Reads one sample through a copy in the app cache. On the machine's drive it also refuses a file
-     * that is still changing, which is what a half-written log looks like while the instrument works.
-     */
     private fun readOneSample(context: Context, name: String, uri: Uri, target: String): CsvSampleItem {
-        if (isOnMachine(uri) && isStillChanging(context, uri)) {
+        if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
             Thread.sleep(900)
             if (isStillChanging(context, uri)) {
                 return CsvSampleItem(
@@ -540,7 +876,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 )
             }
         }
-        val snapshot = CsvParserUtil.snapshotToCache(context, uri, name)
+        val snapshot = snapshotUriOrLocalFile(context, uri, name)
             ?: return CsvSampleItem(
                 name, name, uri.toString(), "Read Error", null, target, 0, "",
                 ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
@@ -548,11 +884,10 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         return try {
             CsvParserUtil.extractCellFromCsvFile(snapshot, name, uri.toString(), target)
         } finally {
-            snapshot.delete()
+            if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
         }
     }
 
-    /** True when the file's size or timestamp moved between two quick looks. */
     private fun isStillChanging(context: Context, uri: Uri): Boolean = try {
         val doc = DocumentFile.fromSingleUri(context, uri) ?: return false
         val first = doc.length() to doc.lastModified()
@@ -569,7 +904,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             var safe = Regex("[^a-zA-Z0-9_\\-]").replace(folderName, "_")
             if (safe.isEmpty()) safe = "LOG"
             val timeStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val fileName = safe + "_" + timeStr + ".csv"
+            val fileName = "${safe}_$timeStr.csv"
             val chosen = _saveTreeUriString.value
             if (chosen != null && writeToTree(getApplication(), Uri.parse(chosen), fileName, csvContent)) {
                 _toastMessage.value = getApplication<Application>().getString(
@@ -577,25 +912,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 )
                 return
             }
-            try {
-                val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-                val dir = File(docsDir, "ADR LOG")
-                if (!dir.exists()) dir.mkdirs()
-                File(dir, fileName).writeText(csvContent, Charsets.UTF_8)
-                _toastMessage.value = "Merged and auto-saved to Documents/ADR LOG"
-            } catch (_: Exception) {
-                try {
-                    val downDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                    val dir = File(downDir, "ADR LOG")
-                    if (!dir.exists()) dir.mkdirs()
-                    File(dir, fileName).writeText(csvContent, Charsets.UTF_8)
-                    _toastMessage.value = "Merged and auto-saved to Download/ADR LOG"
-                } catch (_: Exception) {
-                    _toastMessage.value = "Merged successfully ($folderName). Could not save to public folder."
-                }
+            if (saveToPublicAdrLog(fileName, csvContent)) {
+                _toastMessage.value = getApplication<Application>().getString(R.string.toast_saved_to, "Documents/ADR LOG")
+            } else {
+                _toastMessage.value = getApplication<Application>().getString(R.string.toast_aggregate_success, _extractedItems.value.size)
             }
         } catch (_: Exception) {
-            _toastMessage.value = "Merged successfully ($folderName)"
+            _toastMessage.value = getApplication<Application>().getString(R.string.toast_aggregate_success, _extractedItems.value.size)
         }
     }
 
@@ -626,7 +949,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     fun shareCombinedCsv(context: Context) {
         val content = _combinedCsvContent.value
         if (content.isEmpty()) {
-            _toastMessage.value = "No content to merge and share"
+            _toastMessage.value = context.getString(R.string.table_empty_state)
             return
         }
         try {
@@ -637,7 +960,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
-                putExtra(Intent.EXTRA_SUBJECT, "Compression Files Merger Results - $folder")
+                putExtra(Intent.EXTRA_SUBJECT, "ADR PRO Results - $folder")
                 putExtra(
                     Intent.EXTRA_TEXT,
                     "Extracted cell ${_targetCell.value} values for ${_summaryStats.value.totalFiles} samples from folder $folder",
@@ -645,31 +968,22 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share Merged CSV File"))
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.btn_share)))
         } catch (e: Exception) {
-            _toastMessage.value = "Failed to share: ${e.localizedMessage}"
+            _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
         }
     }
 
     fun copyToClipboard(context: Context) {
         val content = _combinedCsvContent.value
-        if (content.isEmpty()) {
-            _toastMessage.value = "No data to copy"
-            return
-        }
+        if (content.isEmpty()) return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Merged Results", content))
-        _toastMessage.value = "Successfully copied B9 results to clipboard"
+        _toastMessage.value = context.getString(R.string.toast_copy_success)
     }
 
     fun writeCombinedCsvToUri(context: Context, destUri: Uri) {
-        try {
-            val content = _combinedCsvContent.value
-            context.contentResolver.openOutputStream(destUri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
-            _toastMessage.value = "File saved successfully"
-        } catch (e: Exception) {
-            _toastMessage.value = "Error saving: ${e.localizedMessage}"
-        }
+        writeTextToUri(context, destUri, _combinedCsvContent.value)
     }
 
     fun loadHistoryBatch(history: BatchHistoryEntity) {

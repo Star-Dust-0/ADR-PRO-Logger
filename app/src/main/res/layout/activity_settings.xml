@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dev.oneuiproject.oneui.layout.ToolbarLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:expandable="true"
+    app:expanded="true"
+    app:showNavButtonAsBack="true"
+    app:title="@string/settings_title">
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:overScrollMode="always"
+        app:layout_location="main_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingBottom="32dp">
+
+            <!-- Saving -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_saving" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_save_location"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_folder"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:summary="@string/settings_save_default"
+                    app:title="@string/settings_save_location" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_save_default"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summary="@string/settings_save_default"
+                    app:title="@string/settings_use_default" />
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="@string/settings_save_location_desc"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="13sp" />
+
+            <!-- ADR LOGER PRO Merging -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_merging" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_target_cell"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_grid"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:title="@string/settings_target_cell" />
+
+                <dev.oneuiproject.oneui.widget.SwitchItemView
+                    android:id="@+id/switch_detailed_format"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summaryOff="@string/settings_detailed_format_desc"
+                    app:summaryOn="@string/settings_detailed_format_desc"
+                    app:title="@string/settings_detailed_format" />
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            <!-- Machine Storage -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_machine" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_pro_machine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_usb"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:title="@string/settings_pro_folder" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_legacy_machine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_usb"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:title="@string/settings_legacy_folder" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_disconnect"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_disconnect"
+                    app:iconTint="#DC2626"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summary="@string/settings_disconnect_desc"
+                    app:title="@string/settings_disconnect" />
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="@string/settings_machine_readonly"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="13sp" />
+
+            <!-- Updates -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_updates" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.SwitchItemView
+                    android:id="@+id/switch_auto_update"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_update"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:summaryOff="@string/update_auto_desc"
+                    app:summaryOn="@string/update_auto_desc"
+                    app:title="@string/update_auto" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_check_updates"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_update"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:title="@string/update_check" />
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="@string/update_privacy"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="13sp" />
+
+            <!-- About -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_section_about" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_version"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_info"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:title="@string/settings_version" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_repo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_info"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summary="Star-Dust-0/ADR-PRO-Logger"
+                    app:title="@string/settings_repo" />
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+</dev.oneuiproject.oneui.layout.ToolbarLayout>
