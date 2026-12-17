@@ -138,4 +138,31 @@
     <string name="machine_retry">إعادة المحاولة</string>
     <string name="error_file_busy">الماكينة لسه بتكتب في الملف ده</string>
     <string name="error_copy_failed">تعذّر نسخ الملف من الماكينة</string>
+
+    <!-- OneUI Redesign & Dual Mode (ADR LOGER PRO / ADR LOGER) -->
+    <string name="mode_adr_pro">ADR LOGER PRO</string>
+    <string name="mode_adr_legacy">ADR LOGER</string>
+    <string name="subtitle_adr_pro">دمج ملفات العينات من مجلدات TESTS</string>
+    <string name="subtitle_adr_legacy">تصدير شيتات CSV اليومية مباشرة من ذاكرة TESTS</string>
+    <string name="section_logger_memory">ذاكرة اللوجر (TESTS)</string>
+    <string name="section_pro_memory">ADR LOGER PRO · مجلدات TESTS</string>
+    <string name="section_legacy_memory">ADR LOGER · ملفات CSV اليومية</string>
+    <string name="section_other_sources">خيارات أخرى</string>
+    <string name="btn_merge">دمج</string>
+    <string name="btn_export">تصدير</string>
+    <string name="btn_refresh">تحديث</string>
+    <string name="memory_status_ready">قراءة فقط · متصل</string>
+    <string name="legacy_no_root_title">حدد مجلد TESTS في ADR LOGER</string>
+    <string name="legacy_no_root_desc">اختار مجلد TESTS من ذاكرة اللوجر القديم، وهتظهر الملفات المتجمعة بتاريخ اليوم زي 17_12_26.CSV جاهزة للتصدير فوراً.</string>
+    <string name="legacy_empty_files">مفيش ملفات CSV جوا مجلد TESTS</string>
+    <string name="legacy_file_meta">%1$s · اضغط للمعاينة</string>
+    <string name="legacy_file_tap_preview">اضغط للمعاينة</string>
+    <string name="legacy_preview_rows">عرض أول %1$d صف (جاهز للتصدير)</string>
+    <string name="legacy_demo_card_title">تجربة ملفات ADR LOGER اليومية</string>
+    <string name="legacy_demo_card_desc">تحميل ملفات تجريبية زي 17_12_26.CSV لتجربة المعاينة والتصدير</string>
+    <string name="legacy_demo_loaded">تم تحميل ملفات ADR LOGER التجريبية</string>
+    <string name="toast_exported_to">تم تصدير %1$s إلى %2$s</string>
+    <string name="settings_pro_folder">مجلد TESTS · ADR LOGER PRO</string>
+    <string name="settings_legacy_folder">مجلد TESTS · ADR LOGER</string>
+    <string name="about_app_desc">يدعم ADR LOGER PRO (دمج ملفات العينات) و ADR LOGER القديم (تصدير الشيتات اليومية مباشرة).</string>
 </resources>

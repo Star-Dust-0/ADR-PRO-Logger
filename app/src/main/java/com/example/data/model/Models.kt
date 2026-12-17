@@ -1,5 +1,7 @@
 package com.example.data.model
 
+enum class LoggerMode { PRO, LEGACY }
+
 enum class ExtractionStatus { SUCCESS, EMPTY_CELL, FILE_TOO_SHORT, READ_ERROR }
 
 enum class OutputFormat { SINGLE_COLUMN_ONLY, DETAILED_WITH_FILENAMES }
@@ -36,4 +38,19 @@ data class TestSubFolder(
     val uriString: String,
     val csvCount: Int,
     val lastModified: Long = 0L,
+)
+
+/** A pre-aggregated daily CSV file stored inside the old ADR LOGER's TESTS directory (e.g. 17_12_26.CSV). */
+data class LegacyCsvFile(
+    val fileName: String,
+    val uriString: String,
+    val sizeBytes: Long = 0L,
+    val lastModified: Long = 0L,
+)
+
+data class LegacyPreviewData(
+    val fileName: String,
+    val uriString: String,
+    val rawContent: String,
+    val rows: List<List<String>>,
 )
