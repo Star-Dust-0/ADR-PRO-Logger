@@ -28,7 +28,14 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gradle assembleDebug
+        run: |
+          set -o pipefail
+          if ! gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build_debug.log; then
+            grep -E "^(e: |FAILURE:|> |Caused by:|.*error:)" build_debug.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: adr-pro-debug-apk
