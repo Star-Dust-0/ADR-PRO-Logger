@@ -31,7 +31,7 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build_debug.log; then
-            grep -iE "(^e: |error:|suggestion:|unresolved|duplicate|cannot find)" build_debug.log | grep -v "^> Task" | head -n 9 | while IFS= read -r line; do
+            grep -A 2 -iE "(^e: |error:|suggestion:|unresolved|duplicate|cannot find)" build_debug.log | grep -v "^> Task" | tr '\n' ' ' | fold -s -w 240 | head -n 8 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
