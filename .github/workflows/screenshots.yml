@@ -1,12 +1,16 @@
-name: Screenshots
+name: Unit Tests
 
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
-  screenshots:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,11 +19,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Render the screens
-        run: gradle recordRoborazziDebug --tests "com.example.ScreenshotTest" -Proborazzi.test.record=true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: app/build/screenshots/*.png
-          retention-days: 14
+      - name: Run unit tests
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gradle testDebugUnitTest
