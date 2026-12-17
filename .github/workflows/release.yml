@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  packages: read
 
 jobs:
   release:
@@ -30,6 +31,8 @@ jobs:
           echo "$KS" | base64 -d > "$RUNNER_TEMP/morphe.p12"
       - name: Build signed release APK
         env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEYSTORE_PATH: ${{ runner.temp }}/morphe.p12
           STORE_PASSWORD: ${{ secrets.MORPHE_KEY_PASSWORD }}
           KEY_ALIAS: morphe
