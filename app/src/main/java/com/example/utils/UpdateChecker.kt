@@ -1,9 +1,9 @@
 package com.example.utils
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -43,10 +43,17 @@ object UpdateChecker {
         class Available(val version: String) : State()
     }
 
-    var state: State by mutableStateOf(State.Idle)
-        private set
-    var auto: Boolean by mutableStateOf(true)
-        private set
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val stateFlow: StateFlow<State> = _state.asStateFlow()
+    var state: State
+        get() = _state.value
+        private set(value) { _state.value = value }
+
+    private val _auto = MutableStateFlow(true)
+    val autoFlow: StateFlow<Boolean> = _auto.asStateFlow()
+    var auto: Boolean
+        get() = _auto.value
+        private set(value) { _auto.value = value }
 
     /** The newest APK: where to fetch it and what it must look like (size, sha256). */
     class Asset(val version: String, val url: String, val size: Long, val sha256: String?)

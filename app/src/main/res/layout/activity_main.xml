@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dev.oneuiproject.oneui.layout.ToolbarLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:expandable="true"
+    app:expanded="true"
+    app:title="@string/app_name">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/main_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:overScrollMode="always"
+        app:layout_location="main_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingBottom="32dp">
+
+            <!-- Top Logger Mode Selector: ADR LOGER PRO vs ADR LOGER -->
+            <dev.oneuiproject.oneui.widget.RoundedTabLayout
+                android:id="@+id/mode_tabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp">
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mode_adr_pro" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mode_adr_legacy" />
+
+            </dev.oneuiproject.oneui.widget.RoundedTabLayout>
+
+            <!-- Section 1: Logger Memory (TESTS folder) -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:id="@+id/section_memory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/section_logger_memory" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <!-- Connected header bar (visible when a TESTS folder is configured) -->
+                <LinearLayout
+                    android:id="@+id/memory_header_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_usb"
+                        app:tint="?attr/colorPrimary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_memory_folder_name"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="?android:textColorPrimary"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            tools:text="TESTS" />
+
+                        <TextView
+                            android:id="@+id/tv_memory_subtitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="?android:textColorSecondary"
+                            android:textSize="13sp"
+                            tools:text="Read-only · OTG Ready" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/btn_refresh_memory"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/btn_refresh"
+                        android:src="@drawable/ic_refresh"
+                        app:tint="?attr/colorPrimary" />
+
+                    <ImageButton
+                        android:id="@+id/btn_change_memory"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/btn_change_test_root"
+                        android:src="@drawable/ic_folder"
+                        app:tint="?android:textColorSecondary" />
+
+                    <ImageButton
+                        android:id="@+id/btn_disconnect_memory"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/btn_unmount"
+                        android:src="@drawable/ic_disconnect"
+                        app:tint="#DC2626" />
+                </LinearLayout>
+
+                <!-- State A: Not configured yet -->
+                <LinearLayout
+                    android:id="@+id/memory_empty_setup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:padding="22dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_usb"
+                        app:tint="?attr/colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/tv_setup_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:text="@string/sync_no_root_title"
+                        android:textColor="?android:textColorPrimary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_setup_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:text="@string/sync_no_root_desc"
+                        android:textColor="?android:textColorSecondary"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btn_select_tests_root"
+                        style="@style/OneUI.ContainedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/btn_select_test_root"
+                        android:theme="@style/OneUI.ContainedPrimaryColorButtonTheme" />
+                </LinearLayout>
+
+                <!-- State B: Checking / Not mounted / Error -->
+                <LinearLayout
+                    android:id="@+id/memory_status_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:padding="22dp"
+                    android:visibility="gone">
+
+                    <ProgressBar
+                        android:id="@+id/progress_memory_checking"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_status_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:textColor="?android:textColorPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_status_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:textColor="?android:textColorSecondary"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btn_retry_memory"
+                        style="@style/OneUI.ButtonStyleOutline"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/machine_retry" />
+                </LinearLayout>
+
+                <!-- State C: Empty folder message -->
+                <TextView
+                    android:id="@+id/tv_memory_empty_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="24dp"
+                    android:text="@string/sync_empty_subfolders"
+                    android:textColor="?android:textColorSecondary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <!-- State D: List of subfolders (PRO) or CSV files (LEGACY) -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_memory_items"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
+                    android:visibility="gone" />
+
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            <!-- Section 2: PRO Merged Results (only shown in PRO mode when processing or loaded) -->
+            <LinearLayout
+                android:id="@+id/pro_results_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <dev.oneuiproject.oneui.widget.Separator
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/home_section_results" />
+
+                <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:colorBackground"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_grid"
+                            app:tint="?attr/colorPrimary" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_batch_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="?android:textColorPrimary"
+                                android:textSize="16sp"
+                                android:textStyle="bold"
+                                tools:text="29_07_26" />
+
+                            <TextView
+                                android:id="@+id/tv_batch_subtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="13sp"
+                                tools:text="10 samples · cell B9" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Processing indicator -->
+                    <LinearLayout
+                        android:id="@+id/batch_progress_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_processing"
+                            android:textColor="?android:textColorSecondary"
+                            android:textSize="13sp" />
+
+                        <ProgressBar
+                            android:id="@+id/progress_batch"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:max="100" />
+                    </LinearLayout>
+
+                    <!-- Stats grid -->
+                    <LinearLayout
+                        android:id="@+id/stats_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal"
+                        android:weightSum="4">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_stat_samples"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="?android:textColorPrimary"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                tools:text="10" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_stats_samples"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_stat_avg"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="?android:textColorPrimary"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                tools:text="30.08" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_stats_avg"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_stat_max"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="?android:textColorPrimary"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                tools:text="32.15" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_stats_max"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_stat_min"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="?android:textColorPrimary"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                tools:text="27.95" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_stats_min"
+                                android:textColor="?android:textColorSecondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Export & Share buttons -->
+                    <LinearLayout
+                        android:id="@+id/pro_action_buttons"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_pro_share"
+                            style="@style/OneUI.ContainedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_share"
+                            android:theme="@style/OneUI.ContainedPrimaryColorButtonTheme" />
+
+                        <Button
+                            android:id="@+id/btn_pro_save"
+                            style="@style/OneUI.ContainedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_save_csv"
+                            android:theme="@style/OneUI.ContainedButtonTheme" />
+                    </LinearLayout>
+
+                    <!-- Extracted samples list -->
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rv_pro_samples"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:nestedScrollingEnabled="false" />
+
+                </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+            </LinearLayout>
+
+            <!-- Section 3: Other Sources / Quick Tools -->
+            <dev.oneuiproject.oneui.widget.Separator
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/section_other_sources" />
+
+            <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:colorBackground"
+                android:orientation="vertical">
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_pick_folder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_folder"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="false"
+                    app:summary="@string/home_row_folder_desc"
+                    app:title="@string/home_row_folder" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_pick_files"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_file_csv"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summary="@string/home_row_files_desc"
+                    app:title="@string/home_row_files" />
+
+                <dev.oneuiproject.oneui.widget.CardItemView
+                    android:id="@+id/card_load_demo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:icon="@drawable/ic_play"
+                    app:iconTint="?attr/colorPrimary"
+                    app:showBottomDivider="false"
+                    app:showTopDivider="true"
+                    app:summary="@string/demo_card_desc"
+                    app:title="@string/demo_card_title" />
+
+            </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+</dev.oneuiproject.oneui.layout.ToolbarLayout>

@@ -4,10 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,7 +27,7 @@ object SystemApkInstaller : ApkInstaller {
         if (android.os.Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
             app.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             return
         }
@@ -52,11 +52,17 @@ object UpdateFlow {
         object Failed : State()
     }
 
-    var state: State by mutableStateOf(State.Idle)
-        private set
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val stateFlow: StateFlow<State> = _state.asStateFlow()
+    var state: State
+        get() = _state.value
+        private set(value) { _state.value = value }
 
-    /** The big progress screen shows while a download the user started is running. */
-    var progressScreen: Boolean by mutableStateOf(false)
+    private val _progressScreen = MutableStateFlow(false)
+    val progressScreenFlow: StateFlow<Boolean> = _progressScreen.asStateFlow()
+    var progressScreen: Boolean
+        get() = _progressScreen.value
+        set(value) { _progressScreen.value = value }
 
     var installer: ApkInstaller = SystemApkInstaller
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.example.data.model.CsvSampleItem
 import com.example.data.model.ExtractionStatus
+import com.example.data.model.LegacyCsvFile
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import java.io.File
@@ -89,6 +90,22 @@ object CsvParserUtil {
             out?.delete()
             null
         }
+    }
+
+    /** Reads raw text and parsed preview rows from a local cached CSV file. */
+    fun readCsvPreview(file: File, maxRows: Int = 50): Pair<String, List<List<String>>> {
+        val raw = file.readText(Charsets.UTF_8)
+        val rows = ArrayList<List<String>>()
+        file.bufferedReader(Charsets.UTF_8).use { reader ->
+            var line = reader.readLine()
+            while (line != null && rows.size < maxRows) {
+                if (line.isNotBlank()) {
+                    rows.add(parseCsvLine(line))
+                }
+                line = reader.readLine()
+            }
+        }
+        return raw to rows
     }
 
     /** Extracts the target cell from a local file (usually a cache copy of a machine file). */
@@ -195,6 +212,24 @@ object CsvParserUtil {
         naturalSortComparator().compare(f2.folderName, f1.folderName)
     }
 
+    /** Sorts legacy daily CSV files (e.g. 17_12_26.CSV) newest date first. */
+    fun legacyFileDateComparatorNewestFirst(): Comparator<LegacyCsvFile> = Comparator { f1, f2 ->
+        val stem1 = f1.fileName.substringBeforeLast('.')
+        val stem2 = f2.fileName.substringBeforeLast('.')
+        val d1 = parseDateFromFolderName(stem1)
+        val d2 = parseDateFromFolderName(stem2)
+        if (d1 != null && d2 != null) {
+            val c = d2.compareTo(d1)
+            if (c != 0) return@Comparator c
+        } else {
+            if (d1 != null) return@Comparator -1
+            if (d2 != null) return@Comparator 1
+        }
+        val timeComp = f2.lastModified.compareTo(f1.lastModified)
+        if (timeComp != 0 && f1.lastModified > 0 && f2.lastModified > 0) return@Comparator timeComp
+        naturalSortComparator().compare(f2.fileName, f1.fileName)
+    }
+
     fun naturalSortComparator(): Comparator<String> = Comparator { s1, s2 ->
         val p = Pattern.compile("(\\d+)|(\\D+)")
         val m1 = p.matcher(s1)
@@ -267,5 +302,25 @@ object CsvParserUtil {
             generated.add(file)
         }
         return Pair(demoDir, generated)
+    }
+
+    /** Creates a realistic pre-aggregated daily CSV file for testing legacy ADR LOGER mode. */
+    fun createDemoLegacyFiles(context: Context): List<File> {
+        val dir = File(context.cacheDir, "legacy_demo_tests")
+        if (!dir.exists()) dir.mkdirs()
+        val dates = listOf("17_12_26.CSV", "16_12_26.CSV", "15_12_26.CSV")
+        val loads = listOf(642.5, 658.0, 671.2, 639.8, 655.4, 668.9)
+        return dates.mapIndexed { idx, name ->
+            val file = File(dir, name)
+            val sb = StringBuilder()
+            sb.append("Test No,Date,Time,Sample ID,Peak Load (kN),Strength (MPa)\n")
+            loads.forEachIndexed { i, load ->
+                val adjusted = load + idx * 4.5
+                val mpa = String.format(Locale.US, "%.2f", adjusted / 22.5)
+                sb.append("${i + 1},${name.substringBefore('.')},09:${10 + i * 7},CUBE-${i + 1},${String.format(Locale.US, "%.2f", adjusted)},$mpa\n")
+            }
+            file.writeText(sb.toString(), Charsets.UTF_8)
+            file
+        }
     }
 }
