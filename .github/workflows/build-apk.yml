@@ -5,6 +5,10 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,6 +25,9 @@ jobs:
         run: |
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > debug.keystore; else keytool -genkey -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"; fi
       - name: Build debug APK
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -35,6 +42,8 @@ jobs:
           echo "$KS" | base64 -d > "$RUNNER_TEMP/morphe.p12"
       - name: Build signed release APK
         env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEYSTORE_PATH: ${{ runner.temp }}/morphe.p12
           STORE_PASSWORD: ${{ secrets.MORPHE_KEY_PASSWORD }}
           KEY_ALIAS: morphe
