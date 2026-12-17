@@ -55,6 +55,12 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
+kotlin {
+  compilerOptions {
+    freeCompilerArgs.add("-Xskip-metadata-version-check")
+  }
+}
+
 // Exclude official Jetpack / Material modules replaced by SESL equivalents in tribalfs/oneui-design.
 configurations.all {
   exclude(group = "androidx.core", module = "core")
