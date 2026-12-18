@@ -1,22 +1,20 @@
 # ADR Logger 2.0.1
 
-One UI correction on top of the 2.0 redesign: Settings now lives inside the overflow menu.
+A One UI polish release: Settings moves into the overflow menu, and every icon now follows the theme.
 
 ## What's New
 
 ### Settings in the overflow menu
 - The separate Settings button is gone from the top bar.
-- **Settings** is now an item inside the three-dot menu, directly above **About**, the way One UI does it.
-- Nothing else about the layout changed.
+- **Settings** is now an item inside the three-dot menu, directly above **About**.
 
-## The 2.0 redesign
-- Rebuilt with Samsung's **OneUI 8** design library (`tribalfs/oneui-design`): `ToolbarLayout`, `RoundedTabLayout`, `CardItemView`, `SwitchItemView`, `SemToast` and One UI dialogs.
-- Two loggers in one app: the **ADR LOGER PRO** / **ADR LOGER** pill at the top switches between merging a TESTS date folder and listing pre-aggregated daily CSV sheets.
-- **ADR LOGER PRO**: date subfolders with a Merge button, live stats, the extracted values table, and Share / Save CSV.
-- **ADR LOGER (Legacy)**: daily CSV sheets such as `17_12_26.CSV`, newest first, with Export and Share and tap-to-preview.
-- Read-only OTG protection, mount readiness check and cache-copy reading kept.
-- **About** page with an in-app update check against GitHub Releases.
-- Light and dark themes, Arabic and English with RTL.
+### Theme-aware icons
+- Every icon takes its colour from the theme instead of a fixed black: the top-bar actions, the drive card's refresh / folder / disconnect icons, the Other Options cards, the history rows and the CSV rows.
+- Colours come from `@color/icon_tint` / `@color/icon_tint_secondary` with a night variant, so glyphs stay legible on a dark surface.
+- The destructive actions (unmount, delete) use `@color/icon_danger`, a red that brightens in dark mode.
+
+### Fixes
+- The History action in the top bar was drawn black on the dark toolbar and looked missing; it now uses the theme's icon colour.
 
 ## Requirements
 - Android 8.0 (API 26) or newer.
