@@ -124,6 +124,34 @@ jobs:
             adb exec-out screencap -p > shots/01-main-dark.png
             adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
             adb shell cat /sdcard/ui.xml > shots/ui-main.xml
+            # create sample data so the sheet has rows to show
+            for i in 1 2 3 4 5; do
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              adb shell cat /sdcard/ui.xml > shots/ui-demo.xml
+              XY=$(python3 - <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+raw=open('shots/ui-demo.xml').read()
+raw=raw[raw.find('<?xml'):]
+try:
+    root=ET.fromstring(raw)
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    t=(n.get('text') or '')+' '+(n.get('content-desc') or '')
+    if 'Quick Demo' in t and n.get('bounds'):
+        b=[int(v) for v in re.findall(r'-?\d+', n.get('bounds'))]
+        print((b[0]+b[2])//2, (b[1]+b[3])//2)
+        break
+PY
+)
+              if [ -n "$XY" ]; then adb shell input tap $XY; break; fi
+              adb shell input swipe 540 1800 540 1200 300
+              sleep 2
+            done
+            sleep 25
+            adb exec-out screencap -p > shots/01b-after-demo.png
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            adb shell cat /sdcard/ui.xml > shots/ui-after-demo.xml
             adb shell input tap 888 883
             sleep 8
             adb exec-out screencap -p > shots/02-sheet-dark.png
