@@ -1,18 +1,20 @@
-# ADR Logger 2.0.2
+# ADR Logger 2.0.3
 
-The merge history is now a real One UI bottom sheet, built from the same design library as the rest of the app.
+Three changes on top of 2.0.2. Nothing else in the app moves.
 
 ## What's New
 
-### One UI bottom sheet for Previous Batch Merges
-- The hand-rolled sheet is gone. The history now opens in `SemBottomSheetDialogFragment` from `tribalfs/oneui-design`, so it skips the half-expanded state, uses One UI's sheet width, rounded corners and drag handle, and carries the library's sheet title style and divider.
-- Every history entry is a One UI `CardItemView`: folder icon, batch name, and the date, sample count and target cell underneath, with the divider between rows handled by the library.
-- The delete action sits at the end of the row and keeps the destructive red.
+### Icons from the official One UI icon library
+- Every icon now comes from `io.github.oneuiproject:icons:1.1.0` (`ic_oui_*`). The fifteen hand-drawn vectors are deleted.
+- Each glyph sits in the same slot as before, at the same size and with the same tint the screen already used, so the layout does not move.
+- Where the library has no matching glyph, the closest real one stands in and is named here rather than drawn: a CSV file uses the library's Excel file-type mark, and the CSV row in Other Options uses the document outline.
+
+### History sheet as plain One UI rows
+- The history sheet keeps its existing container and title. Inside it, the entries are now plain list rows - icon, title, summary, and the delete action at the end of the row - separated by a thin divider, instead of cards inside a card.
 - Tapping a row still reopens that batch in ADR LOGER PRO.
 
-### Kept from 2.0.1
-- Settings lives inside the three-dot menu, directly above About.
-- Every icon takes its colour from the theme, so nothing turns black on a dark background.
+### Buttons
+- Every button is the filled pill from the About page (`OneUI.ContainedButton`): the Retry button was the last outline one, and Export and Merge now use the same style.
 
 ## Requirements
 - Android 8.0 (API 26) or newer.
