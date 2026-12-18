@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_tint">#EDEDED</color>
+    <color name="icon_tint_secondary">#C2C2C2</color>
+    <color name="icon_danger">#FF6B6B</color>
+</resources>

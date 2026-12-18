@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Icon colours follow the theme, so a black glyph never lands on a dark surface. -->
+    <color name="icon_tint">#1B1B1B</color>
+    <color name="icon_tint_secondary">#5F6368</color>
+    <color name="icon_danger">#DC2626</color>
+</resources>
