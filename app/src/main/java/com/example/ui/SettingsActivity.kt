@@ -193,6 +193,11 @@ class SettingsActivity : AppCompatActivity() {
             .setView(dlgBinding.root)
             .setPositiveButton(R.string.btn_save) { _, _ ->
                 val clean = dlgBinding.etTargetCell.text?.toString()?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "B9" }
+                if (com.example.data.util.CsvParserUtil.parseCellReference(clean) == null) {
+                    dlgBinding.etTargetCell.error = getString(R.string.dialog_settings_title)
+                    SemToast.makeText(this, getString(R.string.dialog_settings_title), Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 prefs.edit().putString(CsvAggregatorViewModel.KEY_TARGET_CELL, clean).apply()
                 SemToast.makeText(this, getString(R.string.toast_settings_updated, clean), Toast.LENGTH_SHORT).show()
                 bindPreferences()
