@@ -3,8 +3,7 @@ Performing Streamed Install
 Success
 Starting: Intent { cmp=com.ELE.ADR.Merger/com.example.MainActivity }
 Status: ok
-LaunchState: COLD
+LaunchState: UNKNOWN (0)
 Activity: com.ELE.ADR.Merger/com.example.MainActivity
-TotalTime: 4561
-WaitTime: 4589
+WaitTime: 3043
 Complete
