@@ -79,7 +79,10 @@ object UpdateChecker {
 
     private fun storedAsset(p: android.content.SharedPreferences, version: String): Asset? {
         val url = p.getString(K_URL, null) ?: return null
-        return Asset(version, url, p.getLong(K_SIZE, 0L), p.getString(K_SHA, null))
+        val size = p.getLong(K_SIZE, 0L)
+        val sha = p.getString(K_SHA, null)?.lowercase(Locale.ROOT) ?: return null
+        if (!safeUrl(url) || size <= 0L || !Regex("^[0-9a-f]{64}$").matches(sha)) return null
+        return Asset(version, url, size, sha)
     }
 
     fun setAuto(c: Context, on: Boolean) {
