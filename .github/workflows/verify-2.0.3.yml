@@ -107,6 +107,7 @@ jobs:
             sleep 20
             adb shell wm size > shots/device.txt
             adb shell svc power stayon true
+            adb shell settings put global hide_error_dialogs 1
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
