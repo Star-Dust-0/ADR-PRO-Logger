@@ -1,20 +1,23 @@
-# ADR Logger 2.0.3
+# ADR PRO 2.1.0
 
-Three changes on top of 2.0.2. Nothing else in the app moves.
+Reliability and data-integrity release.
 
-## What's New
+## What's Fixed
+- Parse CSV records with quoted delimiters, escaped double quotes, semicolon separators, and quoted fields spanning multiple physical lines.
+- Escape filenames and extracted values correctly in detailed CSV exports.
+- Validate target-cell references against Excel worksheet limits before saving settings.
+- Preserve existing Room history by removing destructive migration fallback.
+- Store newly extracted history values as valid JSON arrays while retaining compatibility with the existing database column.
+- Report a failed document write when the selected destination cannot be opened.
+- Require a valid GitHub SHA-256 digest and positive asset size before offering an update.
+- Validate cached update metadata and the final HTTPS download host after redirects.
 
-### Icons from the official One UI icon library
-- Every icon now comes from `io.github.oneuiproject:icons:1.1.0` (`ic_oui_*`). The fifteen hand-drawn vectors are deleted.
-- Each glyph sits in the same slot as before, at the same size and with the same tint the screen already used, so the layout does not move.
-- Where the library has no matching glyph, the closest real one stands in and is named here rather than drawn: a CSV file uses the library's Excel file-type mark, and the CSV row in Other Options uses the document outline.
-
-### History sheet as plain One UI rows
-- The history sheet keeps its existing container and title. Inside it, the entries are now plain list rows - icon, title, summary, and the delete action at the end of the row - separated by a thin divider, instead of cards inside a card.
-- Tapping a row still reopens that batch in ADR LOGER PRO.
-
-### Buttons
-- Every button is the filled pill from the About page (`OneUI.ContainedButton`): the Retry button was the last outline one, and Export and Merge now use the same style.
+## Regression Tests
+- Quoted delimiters and escaped quotes.
+- Semicolon-delimited CSV.
+- Detailed CSV escaping.
+- Multiline quoted-record extraction.
+- Excel worksheet boundary validation.
 
 ## Requirements
 - Android 8.0 (API 26) or newer.
