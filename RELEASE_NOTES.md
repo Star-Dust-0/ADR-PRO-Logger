@@ -1,23 +1,22 @@
-# ADR Logger 2.0.0
+# ADR Logger 2.0.1
 
-A complete redesign powered by Samsung's **OneUI 8** design library (`tribalfs/oneui-design`), adding full support for the legacy **ADR LOGER** alongside **ADR LOGER PRO**, plus a native OneUI **About** screen with in-app update checks.
+One UI correction on top of the 2.0 redesign: Settings now lives inside the overflow menu.
 
 ## What's New
 
-### Native OneUI 8 Redesign
-- Rebuilt from the ground up with `tribalfs/oneui-design` (`ToolbarLayout`, `RoundedTabLayout`, `RoundedLinearLayout`, `CardItemView`, `SwitchItemView`, `Separator`, `SemToast`, and OneUI dialogs).
-- Simpler, faster layout: machine `TESTS` folders and files appear directly on the main screen with one-tap actions.
-- Full light/dark mode and Arabic / English RTL support.
+### Settings in the overflow menu
+- The separate Settings button is gone from the top bar.
+- **Settings** is now an item inside the three-dot menu, directly above **About**, the way One UI does it.
+- Nothing else about the layout changed.
 
-### Dual Mode: ADR LOGER PRO & ADR LOGER
-- Top pill selector (`ADR LOGER PRO` / `ADR LOGER`) remembers your active logger mode.
-- **ADR LOGER PRO**: Lists date subfolders in `TESTS` with a **Merge** button, live stats, extracted values table, and Share / Save CSV actions.
-- **ADR LOGER (Legacy)**: Lists pre-aggregated daily CSV sheets (such as `17_12_26.CSV`) directly from `TESTS` memory sorted newest-first, with **Export** and **Share** buttons and tap-to-preview — no merging step needed.
-- Keeps full read-only OTG protection, mount readiness check, and cache-copy reading.
-
-### OneUI About & Updates Screen
-- New **About** page (`AppInfoLayout`) accessible from the toolbar menu and Settings.
-- Automatically checks GitHub Releases for updates, downloads verified APKs, and launches the Android installer.
+## The 2.0 redesign
+- Rebuilt with Samsung's **OneUI 8** design library (`tribalfs/oneui-design`): `ToolbarLayout`, `RoundedTabLayout`, `CardItemView`, `SwitchItemView`, `SemToast` and One UI dialogs.
+- Two loggers in one app: the **ADR LOGER PRO** / **ADR LOGER** pill at the top switches between merging a TESTS date folder and listing pre-aggregated daily CSV sheets.
+- **ADR LOGER PRO**: date subfolders with a Merge button, live stats, the extracted values table, and Share / Save CSV.
+- **ADR LOGER (Legacy)**: daily CSV sheets such as `17_12_26.CSV`, newest first, with Export and Share and tap-to-preview.
+- Read-only OTG protection, mount readiness check and cache-copy reading kept.
+- **About** page with an in-app update check against GitHub Releases.
+- Light and dark themes, Arabic and English with RTL.
 
 ## Requirements
 - Android 8.0 (API 26) or newer.
