@@ -42,7 +42,7 @@ def tap_node(predicate, description: str, scroll: bool = False) -> None:
     for attempt in range(7 if scroll else 1):
         root = hierarchy()
         match = next((node for node in root.iter() if predicate(node)), None)
-        if match is not None and match.attrib.get("clickable") == "true":
+        if match is not None and "bounds" in match.attrib:
             x, y = bounds_center(match)
             adb("shell", "input", "tap", str(x), str(y))
             time.sleep(2)
