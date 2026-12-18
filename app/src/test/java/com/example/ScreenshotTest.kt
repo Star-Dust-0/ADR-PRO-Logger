@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ScreenshotTest {
 
@@ -60,6 +61,26 @@ class ScreenshotTest {
             listOf(item), "B9", OutputFormat.DETAILED_WITH_FILENAMES,
         )
         assertTrue(output.contains("\"Sample,\"\"North\"\".csv\",\"Value,\"\"High\"\"\",\"Success\""))
+    }
+
+    @Test
+    fun parseMultilineQuotedCsvRecords() {
+        val file = File.createTempFile("adr-csv-", ".csv")
+        try {
+            file.writeText("A,\"first line\nsecond, line\",C\nx,y,z\n")
+            val item = CsvParserUtil.extractCellFromCsvFile(file, "sample.csv", "file://sample", "B1")
+            assertEquals(ExtractionStatus.SUCCESS, item.status)
+            assertEquals("first line\nsecond, line", item.extractedValue)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun cellReferenceRejectsReferencesOutsideWorksheetBounds() {
+        assertEquals(Pair(1_048_575, 16_383), CsvParserUtil.parseCellReference("XFD1048576"))
+        assertNull(CsvParserUtil.parseCellReference("XFE1"))
+        assertNull(CsvParserUtil.parseCellReference("A1048577"))
     }
 
 }
