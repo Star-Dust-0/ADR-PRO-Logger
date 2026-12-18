@@ -70,6 +70,11 @@ jobs:
           EMULATOR="$ANDROID_HOME/emulator/emulator"
           ADB="$ANDROID_HOME/platform-tools/adb"
 
+          # capture-screenshots.py calls adb by name, so expose platform-tools to Python.
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          command -v adb
+          adb version
+
           echo "y" | "$SDKMANAGER" --install "system-images;android-34;google_apis;x86_64"
           echo "no" | "$AVDMANAGER" create avd \
             --name adr-pro-screenshot \
