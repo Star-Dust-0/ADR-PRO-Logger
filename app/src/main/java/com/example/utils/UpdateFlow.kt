@@ -100,6 +100,12 @@ object UpdateFlow {
             if (a == null) state = State.Failed
             return
         }
+        val digest = a.sha256
+        if (a.size <= 0L || digest == null ||
+            !Regex("^[0-9a-fA-F]{64}$").matches(digest) || !UpdateChecker.safeUrl(a.url)) {
+            state = State.Failed
+            return
+        }
         running = true
         cancelled = false
         state = State.Downloading(0, 0, a.size)
