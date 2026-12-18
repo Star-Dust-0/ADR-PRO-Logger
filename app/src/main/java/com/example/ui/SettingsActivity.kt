@@ -188,17 +188,32 @@ class SettingsActivity : AppCompatActivity() {
         dlgBinding.etTargetCell.setText(current)
         dlgBinding.etTargetCell.setSelection(current.length)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.dialog_settings_title)
             .setView(dlgBinding.root)
-            .setPositiveButton(R.string.btn_save) { _, _ ->
-                val clean = dlgBinding.etTargetCell.text?.toString()?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "B9" }
-                prefs.edit().putString(CsvAggregatorViewModel.KEY_TARGET_CELL, clean).apply()
-                SemToast.makeText(this, getString(R.string.toast_settings_updated, clean), Toast.LENGTH_SHORT).show()
-                bindPreferences()
-            }
+            .setPositiveButton(R.string.btn_save, null)
             .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val clean = dlgBinding.etTargetCell.text?.toString()
+                    ?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "B9" }
+                if (com.example.data.util.CsvParserUtil.parseCellReference(clean) == null) {
+                    dlgBinding.etTargetCell.error = "Enter a valid Excel cell reference, e.g. B9"
+                    return@setOnClickListener
+                }
+                prefs.edit().putString(CsvAggregatorViewModel.KEY_TARGET_CELL, clean).apply()
+                SemToast.makeText(
+                    this,
+                    getString(R.string.toast_settings_updated, clean),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                bindPreferences()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun showDisconnectDialog() {

@@ -71,15 +71,26 @@ object UpdateChecker {
         val known = p.getString(K_LATEST, null)
         // With the automatic check off, an old finding is not shown again on its own.
         if (auto && known != null && newer(known, currentVersion(c))) {
-            state = State.Available(known)
-            asset = storedAsset(p, known)
+            val cached = storedAsset(p, known)
+            if (cached != null) {
+                asset = cached
+                state = State.Available(known)
+            } else {
+                asset = null
+                state = State.Idle
+                // Force a fresh response; a stale ETag could otherwise keep returning 304 forever.
+                p.edit().remove(K_ETAG).apply()
+            }
         }
         UpdateFlow.init(c)
     }
 
     private fun storedAsset(p: android.content.SharedPreferences, version: String): Asset? {
         val url = p.getString(K_URL, null) ?: return null
-        return Asset(version, url, p.getLong(K_SIZE, 0L), p.getString(K_SHA, null))
+        val size = p.getLong(K_SIZE, 0L)
+        val sha = p.getString(K_SHA, null)?.lowercase(Locale.ROOT) ?: return null
+        if (!safeUrl(url) || size <= 0L || !Regex("^[0-9a-f]{64}$").matches(sha)) return null
+        return Asset(version, url, size, sha)
     }
 
     fun setAuto(c: Context, on: Boolean) {
@@ -123,7 +134,13 @@ object UpdateChecker {
                 if (code == 304) {
                     val known = p.getString(K_LATEST, null)
                     next = if (known != null && newer(known, currentVersion(app))) State.Available(known) else State.UpToDate
-                    if (next is State.Available) asset = storedAsset(p, known!!)
+                    if (next is State.Available) {
+                        asset = storedAsset(p, known!!)
+                        if (asset == null) {
+                            next = State.Failed
+                            p.edit().remove(K_ETAG).apply()
+                        }
+                    }
                 } else if (code == 200) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val found = releaseAsset(JSONObject(body))
@@ -154,9 +171,12 @@ object UpdateChecker {
             val m = ASSET.find(a.optString("name")) ?: continue
             val url = a.optString("browser_download_url")
             if (!safeUrl(url)) continue
+            // Never install an update that cannot be verified against GitHub's release digest.
             val sha = a.optString("digest").removePrefix("sha256:").lowercase(Locale.ROOT)
-                .takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
-            return Asset(m.groupValues[1], url, a.optLong("size", 0L), sha)
+                .takeIf { Regex("^[0-9a-f]{64}$").matches(it) } ?: continue
+            val size = a.optLong("size", 0L)
+            if (size <= 0L) continue
+            return Asset(m.groupValues[1], url, size, sha)
         }
         return null
     }
@@ -164,7 +184,8 @@ object UpdateChecker {
     /** Only GitHub's own https hosts are ever downloaded from. */
     internal fun safeUrl(u: String): Boolean = try {
         val x = URL(u)
-        x.protocol == "https" && (x.host == "github.com" || x.host.endsWith(".githubusercontent.com") || x.host.endsWith(".github.com"))
+        x.protocol == "https" && (x.port == -1 || x.port == 443) &&
+            (x.host == "github.com" || x.host.endsWith(".githubusercontent.com") || x.host.endsWith(".github.com"))
     } catch (_: Throwable) { false }
 
     internal fun newer(candidate: String, current: String): Boolean {
