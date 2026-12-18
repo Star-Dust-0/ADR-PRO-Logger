@@ -30,28 +30,89 @@ object CsvParserUtil {
         return Pair(row, col - 1)
     }
 
-    fun parseCsvLine(line: String): List<String> {
-        if (line.isEmpty()) return emptyList()
-        val delimiter = if (line.contains(";") && !line.contains(",")) ';' else ','
-        val result = ArrayList<String>()
-        val current = StringBuilder()
+    /**
+     * Parses a CSV record with quoted delimiters and escaped quotes.
+     * Physical lines are assembled into records by readCsvRecord below.
+     */
+    fun parseCsvLine(line: String): List<String> = parseCsvRecord(line)
+
+    private fun parseCsvRecord(record: String): List<String> {
+        if (record.isEmpty()) return emptyList()
+        val delimiter = detectDelimiter(record)
+        val cells = ArrayList<String>()
+        val cell = StringBuilder()
         var inQuotes = false
-        for (ch in line) {
-            if (ch == '"') {
-                inQuotes = !inQuotes
-            } else if (ch == delimiter && !inQuotes) {
-                result.add(cleanCellValue(current.toString()))
-                current.clear()
-            } else {
-                current.append(ch)
+        var index = 0
+        while (index < record.length) {
+            val ch = record[index]
+            when {
+                ch == '"' && inQuotes && index + 1 < record.length && record[index + 1] == '"' -> {
+                    cell.append('"')
+                    index++
+                }
+                ch == '"' -> inQuotes = !inQuotes
+                ch == delimiter && !inQuotes -> {
+                    cells.add(cell.toString().trim())
+                    cell.setLength(0)
+                }
+                else -> cell.append(ch)
             }
+            index++
         }
-        result.add(cleanCellValue(current.toString()))
-        return result
+        cells.add(cell.toString().trim())
+        return cells
     }
 
-    private fun cleanCellValue(raw: String): String =
-        raw.trim().removeSurrounding("\"").removeSurrounding("'").trim()
+    private fun detectDelimiter(record: String): Char {
+        var commas = 0
+        var semicolons = 0
+        var inQuotes = false
+        var index = 0
+        while (index < record.length) {
+            val ch = record[index]
+            if (ch == '"' && inQuotes && index + 1 < record.length && record[index + 1] == '"') {
+                index++
+            } else if (ch == '"') {
+                inQuotes = !inQuotes
+            } else if (!inQuotes) {
+                if (ch == ',') commas++
+                if (ch == ';') semicolons++
+            }
+            index++
+        }
+        return if (semicolons > commas) ';' else ','
+    }
+
+    private fun csvEscape(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+
+    /** Joins physical lines while a quoted CSV field remains open. */
+    private fun readCsvRecord(reader: java.io.BufferedReader): String? {
+        val first = reader.readLine() ?: return null
+        val record = StringBuilder(first)
+        var inQuotes = quoteState(first)
+        while (inQuotes) {
+            val next = reader.readLine() ?: break
+            record.append('\n').append(next)
+            inQuotes = quoteState(record.toString())
+        }
+        return record.toString()
+    }
+
+    private fun quoteState(value: String): Boolean {
+        var quoted = false
+        var index = 0
+        while (index < value.length) {
+            if (value[index] == '"') {
+                if (quoted && index + 1 < value.length && value[index + 1] == '"') {
+                    index++
+                } else {
+                    quoted = !quoted
+                }
+            }
+            index++
+        }
+        return quoted
+    }
 
     private fun String?.isNullOrBlankCell(): Boolean = this == null || this.isBlank()
 
@@ -97,12 +158,10 @@ object CsvParserUtil {
         val raw = file.readText(Charsets.UTF_8)
         val rows = ArrayList<List<String>>()
         file.bufferedReader(Charsets.UTF_8).use { reader ->
-            var line = reader.readLine()
-            while (line != null && rows.size < maxRows) {
-                if (line.isNotBlank()) {
-                    rows.add(parseCsvLine(line))
-                }
-                line = reader.readLine()
+            var record = readCsvRecord(reader)
+            while (record != null && rows.size < maxRows) {
+                if (record.isNotBlank()) rows.add(parseCsvRecord(record))
+                record = readCsvRecord(reader)
             }
         }
         return raw to rows
@@ -121,13 +180,13 @@ object CsvParserUtil {
             file.bufferedReader(Charsets.UTF_8).use { reader ->
                 var rowIndex = 0
                 var cellValue: String? = null
-                var line = reader.readLine()
-                while (line != null) {
-                    val cells = parseCsvLine(line)
+                var record = readCsvRecord(reader)
+                while (record != null) {
+                    val cells = parseCsvRecord(record)
                     if (preview.size < 20) preview.add(cells)
                     if (rowIndex == targetRow && targetCol < cells.size) cellValue = cells[targetCol]
                     rowIndex++
-                    line = reader.readLine()
+                    record = readCsvRecord(reader)
                 }
                 val letters = targetCell.filter { it.isLetter() }
                 if (rowIndex > targetRow) {
@@ -269,7 +328,9 @@ object CsvParserUtil {
                         ExtractionStatus.FILE_TOO_SHORT -> "Short File"
                         ExtractionStatus.READ_ERROR -> "Read Error"
                     }
-                    sb.append("\"${item.fileName}\",\"${item.extractedValue}\",\"$status\"\n")
+                    sb.append(csvEscape(item.fileName)).append(',')
+                        .append(csvEscape(item.extractedValue)).append(',')
+                        .append(csvEscape(status)).append('\n')
                 }
             }
         }
