@@ -154,9 +154,12 @@ object UpdateChecker {
             val m = ASSET.find(a.optString("name")) ?: continue
             val url = a.optString("browser_download_url")
             if (!safeUrl(url)) continue
+            // Never install an update that cannot be verified against GitHub's release digest.
             val sha = a.optString("digest").removePrefix("sha256:").lowercase(Locale.ROOT)
-                .takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
-            return Asset(m.groupValues[1], url, a.optLong("size", 0L), sha)
+                .takeIf { Regex("^[0-9a-f]{64}$").matches(it) } ?: continue
+            val size = a.optLong("size", 0L)
+            if (size <= 0L) continue
+            return Asset(m.groupValues[1], url, size, sha)
         }
         return null
     }
