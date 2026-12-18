@@ -89,7 +89,7 @@ object CsvParserUtil {
             }
             index++
         }
-        return if (semicolons > commas) ';' else ','
+        return if (semicolons > 0 && semicolons >= commas) ';' else ','
     }
 
     private fun csvEscape(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
