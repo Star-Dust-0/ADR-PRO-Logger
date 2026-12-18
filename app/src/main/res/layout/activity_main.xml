@@ -121,7 +121,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/btn_change_test_root"
                         android:src="@drawable/ic_folder"
-                        app:tint="?android:textColorSecondary" />
+                        app:tint="@color/icon_tint_secondary" />
 
                     <ImageButton
                         android:id="@+id/btn_disconnect_memory"
@@ -130,7 +130,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/btn_unmount"
                         android:src="@drawable/ic_disconnect"
-                        app:tint="#DC2626" />
+                        app:tint="@color/icon_danger" />
                 </LinearLayout>
 
                 <!-- State A: Not configured yet -->
