@@ -15,13 +15,22 @@
 
 ## Build
 
-Android Studio or Gradle with JDK 17:
+Android Studio or Gradle with JDK 21:
 
 ```
 gradle assembleDebug
 ```
 
-Package: `com.ELE.ADR.Merger`. Kotlin, Jetpack Compose, Room.
+Package: `com.ELE.ADR.Merger`. Kotlin, Android Views + View Binding, Room, and Samsung One UI design components.
+
+
+## Repository layout
+
+- `app/src/main`: maintained Android application source and resources.
+- `app/src/test`: unit and regression tests.
+- `.github/workflows`: build, test, and release automation.
+
+Only maintained source files are kept in the repository; generated APK recovery/decompilation artifacts are not part of the build.
 
 ## Download
 
