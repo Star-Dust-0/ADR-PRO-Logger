@@ -110,19 +110,23 @@ jobs:
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
+            printf '%s' '<?xml version='"'"'1.0'"'"' encoding='"'"'utf-8'"'"' standalone='"'"'yes'"'"' ?><map><string name="saved_root_test_uri">content://com.android.externalstorage.documents/tree/primary%3ATESTS</string><string name="saved_root_test_name">TESTS</string></map>' > /tmp/prefs.xml
             adb install -r app/build/outputs/apk/debug/app-debug.apk >> shots/device.txt 2>&1
+            adb shell run-as com.ELE.ADR.Merger mkdir -p shared_prefs || true
+            adb push /tmp/prefs.xml /data/local/tmp/prefs.xml || true
+            adb shell run-as com.ELE.ADR.Merger cp /data/local/tmp/prefs.xml shared_prefs/ele_adr_pro_prefs.xml || true
             adb shell cmd uimode night yes
             adb shell am start -W -n com.ELE.ADR.Merger/com.example.MainActivity >> shots/device.txt 2>&1
             sleep 15
             adb exec-out screencap -p > shots/01-main-dark.png
             adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
             adb shell cat /sdcard/ui.xml > shots/ui-main.xml
-            adb shell input tap 940 150
+            adb shell input tap 888 883
             sleep 8
             adb exec-out screencap -p > shots/02-sheet-dark.png
             adb shell input keyevent 4
             sleep 3
-            adb shell input tap 1010 150
+            adb shell input tap 1013 883
             sleep 4
             adb exec-out screencap -p > shots/03-overflow-dark.png
             ls -la shots
