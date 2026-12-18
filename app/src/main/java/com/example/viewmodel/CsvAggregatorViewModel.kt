@@ -500,7 +500,9 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     fun writeTextToUri(context: Context, destUri: Uri, content: String) {
         try {
-            context.contentResolver.openOutputStream(destUri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            val output = context.contentResolver.openOutputStream(destUri)
+                ?: throw java.io.IOException("Unable to open the selected document for writing")
+            output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
             _toastMessage.value = context.getString(R.string.toast_save_success)
         } catch (e: Exception) {
             _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
