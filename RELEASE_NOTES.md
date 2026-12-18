@@ -3,7 +3,7 @@
 Reliability and data-integrity release.
 
 ## What's Fixed
-- Parse CSV records with quoted delimiters, escaped double quotes, semicolon separators, and quoted fields spanning multiple physical lines.
+- Parse CSV records with quoted delimiters, escaped double quotes, semicolon separators (including decimal-comma values), and quoted fields spanning multiple physical lines.
 - Escape filenames and extracted values correctly in detailed CSV exports.
 - Validate target-cell references against Excel worksheet limits before saving settings.
 - Preserve existing Room history by removing destructive migration fallback.
