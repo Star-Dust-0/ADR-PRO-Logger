@@ -1,0 +1,10 @@
+Physical size: 1080x2400
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.ELE.ADR.Merger/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.ELE.ADR.Merger/com.example.MainActivity
+TotalTime: 5140
+WaitTime: 5181
+Complete
