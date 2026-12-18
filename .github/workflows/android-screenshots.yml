@@ -60,9 +60,11 @@ jobs:
       - name: Capture app screens on a manually managed Android Emulator
         env:
           APK_PATH: app/build/outputs/apk/debug/app-debug.apk
-          ANDROID_AVD_HOME: ${{ runner.temp }}/.android/avd
         run: |
           set -euo pipefail
+          # Keep avdmanager and the emulator on the same default AVD directory.
+          mkdir -p "$HOME/.android/avd"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
           EMULATOR="$ANDROID_HOME/emulator/emulator"
@@ -74,6 +76,9 @@ jobs:
             --package "system-images;android-34;google_apis;x86_64" \
             --device "pixel_2" \
             --force
+          echo "Created AVD files:"
+          ls -la "$ANDROID_AVD_HOME"
+          test -s "$ANDROID_AVD_HOME/adr-pro-screenshot.ini"
 
           nohup "$EMULATOR" -avd adr-pro-screenshot \
             -no-window -no-audio -no-boot-anim \
