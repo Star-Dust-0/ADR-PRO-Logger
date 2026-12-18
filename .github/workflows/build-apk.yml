@@ -77,14 +77,16 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           TAG="v$VERSION"
+          APK="app/build/outputs/apk/release/ADR-PRO-v$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; skipping duplicate publication."
           else
-            gh release create "$TAG" app/build/outputs/apk/release/app-release.apk --title "ADR PRO $TAG" --notes-file RELEASE_NOTES.md
+            gh release create "$TAG" "$APK" --title "ADR PRO $TAG" --notes-file RELEASE_NOTES.md
           fi
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
           name: signed-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/ADR-PRO-v*.apk
           retention-days: 14
