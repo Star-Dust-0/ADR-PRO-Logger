@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[shots]')"
+    if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[log]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -32,10 +32,22 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gradle assembleDebug --no-daemon --console=plain
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Commit the build log
+        if: always()
+        run: |
+          git config user.name 'Star-Dust-0'
+          git config user.email 'm.a.elnaggar21@gmail.com'
+          git add -f build.log || true
+          git commit -m 'Build log [log]' || true
+          git pull --rebase --autostash origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:refs/heads/${GITHUB_REF_NAME} || true
 
   cleanup:
-    if: "!contains(github.event.head_commit.message, '[shots]')"
+    if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[log]')"
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -51,7 +63,7 @@ jobs:
           gh release list | head -5
 
   shots:
-    if: "!contains(github.event.head_commit.message, '[shots]')"
+    if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[log]')"
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
