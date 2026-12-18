@@ -1,20 +1,18 @@
-# ADR Logger 2.0.1
+# ADR Logger 2.0.2
 
-A One UI polish release: Settings moves into the overflow menu, and every icon now follows the theme.
+The merge history is now a real One UI bottom sheet, built from the same design library as the rest of the app.
 
 ## What's New
 
-### Settings in the overflow menu
-- The separate Settings button is gone from the top bar.
-- **Settings** is now an item inside the three-dot menu, directly above **About**.
+### One UI bottom sheet for Previous Batch Merges
+- The hand-rolled sheet is gone. The history now opens in `SemBottomSheetDialogFragment` from `tribalfs/oneui-design`, so it skips the half-expanded state, uses One UI's sheet width, rounded corners and drag handle, and carries the library's sheet title style and divider.
+- Every history entry is a One UI `CardItemView`: folder icon, batch name, and the date, sample count and target cell underneath, with the divider between rows handled by the library.
+- The delete action sits at the end of the row and keeps the destructive red.
+- Tapping a row still reopens that batch in ADR LOGER PRO.
 
-### Theme-aware icons
-- Every icon takes its colour from the theme instead of a fixed black: the top-bar actions, the drive card's refresh / folder / disconnect icons, the Other Options cards, the history rows and the CSV rows.
-- Colours come from `@color/icon_tint` / `@color/icon_tint_secondary` with a night variant, so glyphs stay legible on a dark surface.
-- The destructive actions (unmount, delete) use `@color/icon_danger`, a red that brightens in dark mode.
-
-### Fixes
-- The History action in the top bar was drawn black on the dark toolbar and looked missing; it now uses the theme's icon colour.
+### Kept from 2.0.1
+- Settings lives inside the three-dot menu, directly above About.
+- Every icon takes its colour from the theme, so nothing turns black on a dark background.
 
 ## Requirements
 - Android 8.0 (API 26) or newer.
