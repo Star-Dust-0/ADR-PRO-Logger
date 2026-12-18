@@ -12,8 +12,8 @@ android {
     applicationId = "com.ELE.ADR.Merger"
     minSdk = 26
     targetSdk = 36
-    versionCode = 8
-    versionName = "2.0.3"
+    versionCode = 9
+    versionName = "2.1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
