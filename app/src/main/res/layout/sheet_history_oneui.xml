@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="24dp">
+    android:paddingBottom="16dp">
 
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
         android:layout_width="match_parent"
@@ -34,12 +34,18 @@
         android:textSize="14sp"
         android:visibility="gone" />
 
-    <dev.oneuiproject.oneui.widget.RoundedLinearLayout
-        android:id="@+id/history_rows"
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/history_scroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="10dp"
-        android:paddingBottom="8dp" />
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
+            android:id="@+id/history_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+    </androidx.core.widget.NestedScrollView>
 
 </LinearLayout>

@@ -12,8 +12,8 @@ android {
     applicationId = "com.ELE.ADR.Merger"
     minSdk = 26
     targetSdk = 36
-    versionCode = 6
-    versionName = "2.0.2"
+    versionCode = 8
+    versionName = "2.0.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
@@ -82,6 +82,7 @@ configurations.all {
 }
 
 dependencies {
+    implementation("io.github.oneuiproject:icons:1.1.0")
   implementation(libs.oneui.design)
   implementation(libs.androidx.activity.ktx)
   implementation(libs.androidx.constraintlayout)

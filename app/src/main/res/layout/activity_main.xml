@@ -74,7 +74,7 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_usb"
+                        android:src="@drawable/ic_oui_usb"
                         app:tint="?attr/colorPrimary" />
 
                     <LinearLayout
@@ -111,7 +111,7 @@
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/btn_refresh"
-                        android:src="@drawable/ic_refresh"
+                        android:src="@drawable/ic_oui_refresh"
                         app:tint="?attr/colorPrimary" />
 
                     <ImageButton
@@ -120,7 +120,7 @@
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/btn_change_test_root"
-                        android:src="@drawable/ic_folder"
+                        android:src="@drawable/ic_oui_folder"
                         app:tint="@color/icon_tint_secondary" />
 
                     <ImageButton
@@ -129,7 +129,7 @@
                         android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/btn_unmount"
-                        android:src="@drawable/ic_disconnect"
+                        android:src="@drawable/ic_oui_error"
                         app:tint="@color/icon_danger" />
                 </LinearLayout>
 
@@ -146,7 +146,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_usb"
+                        android:src="@drawable/ic_oui_usb"
                         app:tint="?attr/colorPrimary" />
 
                     <TextView
@@ -170,7 +170,7 @@
                         android:textColor="?android:textColorSecondary"
                         android:textSize="13sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_select_tests_root"
                         style="@style/OneUI.ContainedButton"
                         android:layout_width="match_parent"
@@ -215,13 +215,14 @@
                         android:textColor="?android:textColorSecondary"
                         android:textSize="13sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btn_retry_memory"
-                        style="@style/OneUI.ButtonStyleOutline"
+                        style="@style/OneUI.ContainedButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="@string/machine_retry" />
+                        android:text="@string/machine_retry"
+                        android:theme="@style/OneUI.ContainedButtonTheme" />
                 </LinearLayout>
 
                 <!-- State C: Empty folder message -->
@@ -277,7 +278,7 @@
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:contentDescription="@null"
-                            android:src="@drawable/ic_grid"
+                            android:src="@drawable/ic_oui_list"
                             app:tint="?attr/colorPrimary" />
 
                         <LinearLayout
@@ -442,7 +443,7 @@
                         android:layout_marginTop="16dp"
                         android:orientation="horizontal">
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btn_pro_share"
                             style="@style/OneUI.ContainedButton"
                             android:layout_width="0dp"
@@ -452,7 +453,7 @@
                             android:text="@string/btn_share"
                             android:theme="@style/OneUI.ContainedPrimaryColorButtonTheme" />
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btn_pro_save"
                             style="@style/OneUI.ContainedButton"
                             android:layout_width="0dp"
@@ -490,7 +491,7 @@
                     android:id="@+id/card_pick_folder"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_folder"
+                    app:icon="@drawable/ic_oui_file_type_folder"
                     app:iconTint="?attr/colorPrimary"
                     app:showBottomDivider="false"
                     app:showTopDivider="false"
@@ -501,7 +502,7 @@
                     android:id="@+id/card_pick_files"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_file_csv"
+                    app:icon="@drawable/ic_oui_document_outline"
                     app:iconTint="?attr/colorPrimary"
                     app:showBottomDivider="false"
                     app:showTopDivider="true"
@@ -512,7 +513,7 @@
                     android:id="@+id/card_load_demo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_play"
+                    app:icon="@drawable/ic_oui_download"
                     app:iconTint="?attr/colorPrimary"
                     app:showBottomDivider="false"
                     app:showTopDivider="true"

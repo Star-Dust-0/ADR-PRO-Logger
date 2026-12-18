@@ -15,7 +15,7 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:contentDescription="@null"
-        android:src="@drawable/ic_file_csv"
+        android:src="@drawable/ic_oui_file_type_excel"
         app:tint="?attr/colorPrimary" />
 
     <LinearLayout
@@ -54,15 +54,16 @@
         android:layout_marginEnd="4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/btn_share"
-        android:src="@drawable/ic_share"
+        android:src="@drawable/ic_oui_share"
         app:tint="?attr/colorPrimary" />
 
-    <Button
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btn_export_legacy"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:minWidth="84dp"
         android:text="@string/btn_export"
-        android:theme="@style/OneUI.ButtonStyleColored" />
+        style="@style/OneUI.ContainedButton"
+        android:theme="@style/OneUI.ContainedButtonTheme" />
 
 </LinearLayout>

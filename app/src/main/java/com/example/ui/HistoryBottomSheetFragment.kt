@@ -1,8 +1,8 @@
 package com.example.ui
 
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
@@ -11,7 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.R
 import com.example.data.db.BatchHistoryEntity
-import com.example.databinding.ItemHistoryCardBinding
+import com.example.databinding.ItemHistoryRowOneuiBinding
 import com.example.databinding.SheetHistoryOneuiBinding
 import com.example.viewmodel.CsvAggregatorViewModel
 import dev.oneuiproject.oneui.app.SemBottomSheetDialogFragment
@@ -23,7 +23,8 @@ import java.util.Locale
 /**
  * One UI bottom sheet for the merge history, built from the oneui-design library:
  * SemBottomSheetDialogFragment, the library drag handle, the library title style and
- * CardItemView rows with the library divider handling.
+ * the library divider colour. The history itself is a plain One UI list - rows split by
+ * thin dividers, no cards - and the list scrolls inside the sheet.
  */
 class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_history_oneui) {
 
@@ -48,30 +49,40 @@ class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_h
     }
 
     private fun render(binding: SheetHistoryOneuiBinding, list: List<BatchHistoryEntity>) {
-        binding.historyRows.removeAllViews()
+        binding.historyList.removeAllViews()
         binding.tvHistoryEmpty.isVisible = list.isEmpty()
-        binding.historyRows.isVisible = list.isNotEmpty()
-        val dangerTint = ColorStateList.valueOf(
-            ContextCompat.getColor(requireContext(), R.color.icon_danger),
-        )
+        binding.historyScroll.isVisible = list.isNotEmpty()
         list.forEachIndexed { index, item ->
-            val row = ItemHistoryCardBinding.inflate(layoutInflater, binding.historyRows, false)
-            row.root.title = item.folderName
-            row.root.summary = getString(
+            val row = ItemHistoryRowOneuiBinding.inflate(layoutInflater, binding.historyList, false)
+            row.rowTitle.text = item.folderName
+            row.rowSummary.text = getString(
                 R.string.history_item_samples_cell,
                 fmt.format(Date(item.processedTimestamp)),
                 item.sampleCount,
                 item.targetCell,
             )
-            row.root.showTopDivider = index != 0
             row.root.setOnClickListener { listener?.onHistorySelected(item) }
-            row.root.getEndImageView().apply {
-                setImageResource(R.drawable.ic_delete)
-                imageTintList = dangerTint
-                contentDescription = getString(R.string.btn_delete)
-                setOnClickListener { listener?.onHistoryDeleted(item.id) }
+            row.rowDelete.setOnClickListener { listener?.onHistoryDeleted(item.id) }
+            binding.historyList.addView(row.root)
+            if (index != list.lastIndex) {
+                binding.historyList.addView(buildDivider())
             }
-            binding.historyRows.addView(row.root)
+        }
+    }
+
+    /** One UI list divider: one hairline, inset to the row text. */
+    private fun buildDivider(): View {
+        val density = resources.displayMetrics.density
+        val inset = (22 * density).toInt()
+        return View(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (density).toInt().coerceAtLeast(1),
+            ).apply {
+                marginStart = inset
+                marginEnd = inset
+            }
+            setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.history_divider))
         }
     }
 }

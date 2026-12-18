@@ -15,7 +15,7 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:contentDescription="@null"
-        android:src="@drawable/ic_folder"
+        android:src="@drawable/ic_oui_folder"
         app:tint="?attr/colorPrimary" />
 
     <LinearLayout
@@ -46,12 +46,13 @@
             tools:text="10 samples" />
     </LinearLayout>
 
-    <Button
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btn_merge_folder"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:minWidth="84dp"
         android:text="@string/btn_merge"
-        android:theme="@style/OneUI.ButtonStyleColored" />
+        style="@style/OneUI.ContainedButton"
+        android:theme="@style/OneUI.ContainedButtonTheme" />
 
 </LinearLayout>
