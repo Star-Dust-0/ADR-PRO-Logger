@@ -71,8 +71,14 @@ object UpdateChecker {
         val known = p.getString(K_LATEST, null)
         // With the automatic check off, an old finding is not shown again on its own.
         if (auto && known != null && newer(known, currentVersion(c))) {
-            state = State.Available(known)
-            asset = storedAsset(p, known)
+            val cached = storedAsset(p, known)
+            if (cached != null) {
+                asset = cached
+                state = State.Available(known)
+            } else {
+                asset = null
+                state = State.Idle
+            }
         }
         UpdateFlow.init(c)
     }
@@ -126,7 +132,10 @@ object UpdateChecker {
                 if (code == 304) {
                     val known = p.getString(K_LATEST, null)
                     next = if (known != null && newer(known, currentVersion(app))) State.Available(known) else State.UpToDate
-                    if (next is State.Available) asset = storedAsset(p, known!!)
+                    if (next is State.Available) {
+                        asset = storedAsset(p, known!!)
+                        if (asset == null) next = State.Failed
+                    }
                 } else if (code == 200) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val found = releaseAsset(JSONObject(body))
