@@ -500,7 +500,9 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     fun writeTextToUri(context: Context, destUri: Uri, content: String) {
         try {
-            context.contentResolver.openOutputStream(destUri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            val output = context.contentResolver.openOutputStream(destUri)
+                ?: throw java.io.IOException("Unable to open the selected document for writing")
+            output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
             _toastMessage.value = context.getString(R.string.toast_save_success)
         } catch (e: Exception) {
             _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
@@ -929,7 +931,11 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     private fun saveToHistoryDb(folderName: String, items: List<CsvSampleItem>, stats: BatchSummaryStats, csvOutput: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val valuesJson = items.joinToString(",") { it.extractedValue }
+            // Keep the existing column readable for old history entries while encoding new
+            // values as JSON so commas, quotes, and line breaks cannot corrupt the record.
+            val valuesJson = org.json.JSONArray().apply {
+                items.forEach { put(it.extractedValue) }
+            }.toString()
             batchDao.insertBatch(
                 BatchHistoryEntity(
                     folderName = folderName,
