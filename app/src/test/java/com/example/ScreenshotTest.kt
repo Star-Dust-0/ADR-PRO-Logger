@@ -52,6 +52,11 @@ class ScreenshotTest {
     }
 
     @Test
+    fun semicolonCsvSupportsDecimalCommaInSingleValueRows() {
+        assertEquals(listOf("12,5", "sample"), CsvParserUtil.parseCsvLine("12,5;sample"))
+    }
+
+    @Test
     fun detailedCsvEscapesQuotesAndCommas() {
         val item = CsvSampleItem(
             "1", "Sample,\"North\".csv", "uri://1", "Value,\"High\"", 12.0,
