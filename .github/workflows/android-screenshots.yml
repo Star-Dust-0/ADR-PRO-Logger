@@ -1,0 +1,155 @@
+name: Android app screenshots
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: android-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystore
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > debug.keystore
+          else
+            keytool -genkey -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          fi
+
+      - name: Build debug APK
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gradle assembleDebug --no-daemon --console=plain
+
+      - name: Enable KVM acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          ls -l /dev/kvm
+
+      - name: Capture app screens on a manually managed Android Emulator
+        env:
+          APK_PATH: app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          set -euo pipefail
+          # Keep avdmanager and the emulator on the same default AVD directory.
+          mkdir -p "$HOME/.android/avd"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+
+          # capture-screenshots.py calls adb by name, so expose platform-tools to Python.
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          command -v adb
+          adb version
+
+          echo "y" | "$SDKMANAGER" --install "system-images;android-34;google_apis;x86_64"
+          echo "no" | "$AVDMANAGER" create avd \
+            --name adr-pro-screenshot \
+            --package "system-images;android-34;google_apis;x86_64" \
+            --device "pixel_2" \
+            --force
+          echo "Created AVD files:"
+          ls -la "$ANDROID_AVD_HOME"
+          test -s "$ANDROID_AVD_HOME/adr-pro-screenshot.ini"
+
+          nohup "$EMULATOR" -avd adr-pro-screenshot \
+            -no-window -no-audio -no-boot-anim \
+            -camera-back none -camera-front none \
+            -gpu swiftshader_indirect -no-snapshot \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          echo "$EMULATOR_PID" > "$RUNNER_TEMP/emulator.pid"
+
+          "$ADB" start-server
+          for attempt in $(seq 1 60); do
+            "$ADB" devices | grep -q "emulator-5554[[:space:]]device" && break
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before registering with ADB"
+              cat "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            sleep 5
+          done
+          "$ADB" devices
+          "$ADB" wait-for-device
+          for attempt in $(seq 1 60); do
+            booted=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)
+            [ "$booted" = "1" ] && break
+            sleep 5
+          done
+          if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)" != "1" ]; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+
+          "$ADB" shell settings put global window_animation_scale 0
+          "$ADB" shell settings put global transition_animation_scale 0
+          "$ADB" shell settings put global animator_duration_scale 0
+          "$ADB" install -r "$APK_PATH"
+          python3 -u scripts/capture-screenshots.py
+
+          "$ADB" emu kill || true
+          wait "$EMULATOR_PID" || true
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adr-pro-emulator-diagnostics
+          path: ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload screenshots as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: adr-pro-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish screenshots to repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/*.png
+          if git diff --cached --quiet; then
+            echo "Screenshots are already up to date."
+            exit 0
+          fi
+          git commit -m "docs: refresh Android app screenshots [skip ci]"
+          git push
