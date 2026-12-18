@@ -929,7 +929,11 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     private fun saveToHistoryDb(folderName: String, items: List<CsvSampleItem>, stats: BatchSummaryStats, csvOutput: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val valuesJson = items.joinToString(",") { it.extractedValue }
+            // Keep the existing column readable for old history entries while encoding new
+            // values as JSON so commas, quotes, and line breaks cannot corrupt the record.
+            val valuesJson = org.json.JSONArray().apply {
+                items.forEach { put(it.extractedValue) }
+            }.toString()
             batchDao.insertBatch(
                 BatchHistoryEntity(
                     folderName = folderName,
