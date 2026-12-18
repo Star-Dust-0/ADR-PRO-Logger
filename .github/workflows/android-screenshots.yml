@@ -71,8 +71,8 @@ jobs:
           echo "y" | "$SDKMANAGER" --install "system-images;android-34;google_apis;x86_64"
           echo "no" | "$AVDMANAGER" create avd \
             --name adr-pro-screenshot \
-            --package "system-images;android-35;google_apis;x86_64" \
-            --device "pixel_6" \
+            --package "system-images;android-34;google_apis;x86_64" \
+            --device "pixel_2" \
             --force
 
           nohup "$EMULATOR" -avd adr-pro-screenshot \
