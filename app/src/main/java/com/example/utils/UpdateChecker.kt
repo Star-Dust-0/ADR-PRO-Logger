@@ -78,6 +78,8 @@ object UpdateChecker {
             } else {
                 asset = null
                 state = State.Idle
+                // Force a fresh response; a stale ETag could otherwise keep returning 304 forever.
+                p.edit().remove(K_ETAG).apply()
             }
         }
         UpdateFlow.init(c)
@@ -134,7 +136,10 @@ object UpdateChecker {
                     next = if (known != null && newer(known, currentVersion(app))) State.Available(known) else State.UpToDate
                     if (next is State.Available) {
                         asset = storedAsset(p, known!!)
-                        if (asset == null) next = State.Failed
+                        if (asset == null) {
+                            next = State.Failed
+                            p.edit().remove(K_ETAG).apply()
+                        }
                     }
                 } else if (code == 200) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -179,7 +184,8 @@ object UpdateChecker {
     /** Only GitHub's own https hosts are ever downloaded from. */
     internal fun safeUrl(u: String): Boolean = try {
         val x = URL(u)
-        x.protocol == "https" && (x.host == "github.com" || x.host.endsWith(".githubusercontent.com") || x.host.endsWith(".github.com"))
+        x.protocol == "https" && (x.port == -1 || x.port == 443) &&
+            (x.host == "github.com" || x.host.endsWith(".githubusercontent.com") || x.host.endsWith(".github.com"))
     } catch (_: Throwable) { false }
 
     internal fun newer(candidate: String, current: String): Boolean {
