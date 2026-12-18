@@ -19,7 +19,7 @@ jobs:
   capture:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -68,7 +68,7 @@ jobs:
           EMULATOR="$ANDROID_HOME/emulator/emulator"
           ADB="$ANDROID_HOME/platform-tools/adb"
 
-          echo "y" | "$SDKMANAGER" --install "system-images;android-35;google_apis;x86_64"
+          echo "y" | "$SDKMANAGER" --install "system-images;android-34;google_apis;x86_64"
           echo "no" | "$AVDMANAGER" create avd \
             --name adr-pro-screenshot \
             --package "system-images;android-35;google_apis;x86_64" \
@@ -84,6 +84,16 @@ jobs:
           echo "$EMULATOR_PID" > "$RUNNER_TEMP/emulator.pid"
 
           "$ADB" start-server
+          for attempt in $(seq 1 60); do
+            "$ADB" devices | grep -q "emulator-5554[[:space:]]device" && break
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before registering with ADB"
+              cat "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            sleep 5
+          done
+          "$ADB" devices
           "$ADB" wait-for-device
           for attempt in $(seq 1 60); do
             booted=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)
@@ -103,6 +113,15 @@ jobs:
 
           "$ADB" emu kill || true
           wait "$EMULATOR_PID" || true
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adr-pro-emulator-diagnostics
+          path: ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload screenshots as workflow artifact
         uses: actions/upload-artifact@v4
