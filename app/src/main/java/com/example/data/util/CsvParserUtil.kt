@@ -26,7 +26,11 @@ object CsvParserUtil {
         val row = (rowStr.toIntOrNull() ?: return null) - 1
         if (row < 0) return null
         var col = 0
-        for (ch in colStr) col = col * 26 + (ch - 'A') + 1
+        for (ch in colStr) {
+            col = col * 26 + (ch - 'A') + 1
+            if (col > 16_384) return null // Excel's final column is XFD.
+        }
+        if (row >= 1_048_576) return null // Excel's final row is 1,048,576.
         return Pair(row, col - 1)
     }
 
