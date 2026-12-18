@@ -105,16 +105,16 @@ object CsvParserUtil {
     private fun quoteState(value: String): Boolean {
         var quoted = false
         var index = 0
+        var atFieldStart = true
         while (index < value.length) {
-            if (value[index] == '"') {
-                if (quoted && index + 1 < value.length && value[index + 1] == '"') {
-                    // Escaped quote inside a quoted field; it does not end the field.
-                    index++
-                } else if (!quoted && index > 0 && !value.substring(0, index).substringAfterLast('\n').substringAfterLast(',').substringAfterLast(';').isBlank()) {
-                    // A quote in the middle of an unquoted value is literal, not a quote opener.
-                } else {
-                    quoted = !quoted
+            val ch = value[index]
+            when {
+                ch == '"' && quoted && index + 1 < value.length && value[index + 1] == '"' -> {
+                    index++ // escaped quote
                 }
+                ch == '"' && (quoted || atFieldStart) -> quoted = !quoted
+                !quoted && (ch == ',' || ch == ';' || ch == '\n') -> atFieldStart = true
+                !quoted && !ch.isWhitespace() -> atFieldStart = false
             }
             index++
         }
