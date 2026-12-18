@@ -54,7 +54,7 @@ object CsvParserUtil {
                     cell.append('"')
                     index++
                 }
-                ch == '"' -> inQuotes = !inQuotes
+                ch == '"' && (inQuotes || cell.isBlank()) -> inQuotes = !inQuotes
                 ch == delimiter && !inQuotes -> {
                     cells.add(cell.toString().trim())
                     cell.setLength(0)
@@ -71,16 +71,21 @@ object CsvParserUtil {
         var commas = 0
         var semicolons = 0
         var inQuotes = false
+        var fieldHasContent = false
         var index = 0
         while (index < record.length) {
             val ch = record[index]
             if (ch == '"' && inQuotes && index + 1 < record.length && record[index + 1] == '"') {
                 index++
-            } else if (ch == '"') {
+            } else if (ch == '"' && (inQuotes || !fieldHasContent)) {
                 inQuotes = !inQuotes
             } else if (!inQuotes) {
-                if (ch == ',') commas++
-                if (ch == ';') semicolons++
+                when (ch) {
+                    ',' -> { commas++; fieldHasContent = false }
+                    ';' -> { semicolons++; fieldHasContent = false }
+                    '\n' -> fieldHasContent = false
+                    else -> if (!ch.isWhitespace()) fieldHasContent = true
+                }
             }
             index++
         }
@@ -104,17 +109,15 @@ object CsvParserUtil {
 
     private fun quoteState(value: String): Boolean {
         var quoted = false
+        var fieldHasContent = false
         var index = 0
-        var atFieldStart = true
         while (index < value.length) {
             val ch = value[index]
             when {
-                ch == '"' && quoted && index + 1 < value.length && value[index + 1] == '"' -> {
-                    index++ // escaped quote
-                }
-                ch == '"' && (quoted || atFieldStart) -> quoted = !quoted
-                !quoted && (ch == ',' || ch == ';' || ch == '\n') -> atFieldStart = true
-                !quoted && !ch.isWhitespace() -> atFieldStart = false
+                ch == '"' && quoted && index + 1 < value.length && value[index + 1] == '"' -> index++
+                ch == '"' && (quoted || !fieldHasContent) -> quoted = !quoted
+                !quoted && (ch == ',' || ch == ';' || ch == '\n') -> fieldHasContent = false
+                !quoted && !ch.isWhitespace() -> fieldHasContent = true
             }
             index++
         }
