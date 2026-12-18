@@ -7,7 +7,9 @@ import com.example.data.model.OutputFormat
 import com.example.data.util.CsvParserUtil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ScreenshotTest {
 
@@ -39,4 +41,51 @@ class ScreenshotTest {
         val out = CsvParserUtil.buildCombinedCsvString(items, "B9", OutputFormat.SINGLE_COLUMN_ONLY)
         assertEquals("28.45\n-\n", out)
     }
+    @Test
+    fun csvParserPreservesQuotedDelimitersAndEscapedQuotes() {
+        assertEquals(listOf("Sample, North", "12.5", "He said \"OK\""), CsvParserUtil.parseCsvLine("\"Sample, North\",12.5,\"He said \"\"OK\"\"\""))
+    }
+
+    @Test
+    fun csvParserSupportsSemicolonDelimitedRows() {
+        assertEquals(listOf("A", "B; C", "12.5"), CsvParserUtil.parseCsvLine("A;\"B; C\";12.5"))
+    }
+
+    @Test
+    fun semicolonCsvSupportsDecimalCommaInSingleValueRows() {
+        assertEquals(listOf("12,5", "sample"), CsvParserUtil.parseCsvLine("12,5;sample"))
+    }
+
+    @Test
+    fun detailedCsvEscapesQuotesAndCommas() {
+        val item = CsvSampleItem(
+            "1", "Sample,\"North\".csv", "uri://1", "Value,\"High\"", 12.0,
+            "B9", 9, "B", ExtractionStatus.SUCCESS,
+        )
+        val output = CsvParserUtil.buildCombinedCsvString(
+            listOf(item), "B9", OutputFormat.DETAILED_WITH_FILENAMES,
+        )
+        assertTrue(output.contains("\"Sample,\"\"North\"\".csv\",\"Value,\"\"High\"\"\",\"Success\""))
+    }
+
+    @Test
+    fun parseMultilineQuotedCsvRecords() {
+        val file = File.createTempFile("adr-csv-", ".csv")
+        try {
+            file.writeText("A,\"first line\nsecond, line\",C\nx,y,z\n")
+            val item = CsvParserUtil.extractCellFromCsvFile(file, "sample.csv", "file://sample", "B1")
+            assertEquals(ExtractionStatus.SUCCESS, item.status)
+            assertEquals("first line\nsecond, line", item.extractedValue)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun cellReferenceRejectsReferencesOutsideWorksheetBounds() {
+        assertEquals(Pair(1_048_575, 16_383), CsvParserUtil.parseCellReference("XFD1048576"))
+        assertNull(CsvParserUtil.parseCellReference("XFE1"))
+        assertNull(CsvParserUtil.parseCellReference("A1048577"))
+    }
+
 }

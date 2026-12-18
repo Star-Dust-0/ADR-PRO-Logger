@@ -100,6 +100,12 @@ object UpdateFlow {
             if (a == null) state = State.Failed
             return
         }
+        val digest = a.sha256
+        if (a.size <= 0L || digest == null ||
+            !Regex("^[0-9a-fA-F]{64}$").matches(digest) || !UpdateChecker.safeUrl(a.url)) {
+            state = State.Failed
+            return
+        }
         running = true
         cancelled = false
         state = State.Downloading(0, 0, a.size)
@@ -113,7 +119,15 @@ object UpdateFlow {
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 conn.setRequestProperty("User-Agent", "ADR-PRO")
+                conn.instanceFollowRedirects = true
                 if (conn.responseCode != 200) throw IllegalStateException("http " + conn.responseCode)
+                // Release assets must remain on GitHub-controlled HTTPS hosts after redirects.
+                val downloadHost = conn.url.host.lowercase(java.util.Locale.ROOT)
+                if (conn.url.protocol != "https" ||
+                    !(downloadHost == "github.com" || downloadHost.endsWith(".github.com") ||
+                      downloadHost.endsWith(".githubusercontent.com"))) {
+                    throw SecurityException("Untrusted update download host")
+                }
                 val total = if (a.size > 0) a.size else conn.contentLengthLong
                 val md = MessageDigest.getInstance("SHA-256")
                 var done = 0L
