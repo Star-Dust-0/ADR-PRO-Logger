@@ -8,6 +8,7 @@ import com.example.data.model.LegacyCsvFile
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import java.io.File
+import java.io.BufferedReader
 import java.math.BigInteger
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,6 +39,7 @@ object CsvParserUtil {
      * Parses a CSV record with quoted delimiters and escaped quotes.
      * Physical lines are assembled into records by readCsvRecord below.
      */
+    /** Parse a physical CSV line; multi-line records are handled by readCsvRecord. */
     fun parseCsvLine(line: String): List<String> = parseCsvRecord(line)
 
     private fun parseCsvRecord(record: String): List<String> {
@@ -75,12 +77,10 @@ object CsvParserUtil {
         var index = 0
         while (index < record.length) {
             val ch = record[index]
-            if (ch == '"' && inQuotes && index + 1 < record.length && record[index + 1] == '"') {
-                index++
-            } else if (ch == '"' && (inQuotes || !fieldHasContent)) {
-                inQuotes = !inQuotes
-            } else if (!inQuotes) {
-                when (ch) {
+            when {
+                ch == '"' && inQuotes && index + 1 < record.length && record[index + 1] == '"' -> index++
+                ch == '"' && (inQuotes || !fieldHasContent) -> inQuotes = !inQuotes
+                !inQuotes -> when (ch) {
                     ',' -> { commas++; fieldHasContent = false }
                     ';' -> { semicolons++; fieldHasContent = false }
                     '\n' -> fieldHasContent = false
@@ -94,34 +94,34 @@ object CsvParserUtil {
 
     private fun csvEscape(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
 
-    /** Joins physical lines while a quoted CSV field remains open. */
-    private fun readCsvRecord(reader: java.io.BufferedReader): String? {
+    /** Assemble physical lines until a quoted field closes. */
+    private fun readCsvRecord(reader: BufferedReader): String? {
         val first = reader.readLine() ?: return null
         val record = StringBuilder(first)
-        var inQuotes = quoteState(first)
-        while (inQuotes) {
-            val next = reader.readLine() ?: break
-            record.append('\n').append(next)
-            inQuotes = quoteState(record.toString())
-        }
-        return record.toString()
-    }
-
-    private fun quoteState(value: String): Boolean {
         var quoted = false
         var fieldHasContent = false
-        var index = 0
-        while (index < value.length) {
-            val ch = value[index]
-            when {
-                ch == '"' && quoted && index + 1 < value.length && value[index + 1] == '"' -> index++
-                ch == '"' && (quoted || !fieldHasContent) -> quoted = !quoted
-                !quoted && (ch == ',' || ch == ';' || ch == '\n') -> fieldHasContent = false
-                !quoted && !ch.isWhitespace() -> fieldHasContent = true
+
+        fun consume(line: String) {
+            var i = 0
+            while (i < line.length) {
+                val ch = line[i]
+                when {
+                    ch == '"' && quoted && i + 1 < line.length && line[i + 1] == '"' -> i++
+                    ch == '"' && (quoted || !fieldHasContent) -> quoted = !quoted
+                    !quoted && (ch == ',' || ch == ';') -> fieldHasContent = false
+                    !quoted && !ch.isWhitespace() -> fieldHasContent = true
+                }
+                i++
             }
-            index++
         }
-        return quoted
+
+        consume(first)
+        while (quoted) {
+            val next = reader.readLine() ?: break
+            record.append('\n').append(next)
+            consume(next)
+        }
+        return record.toString()
     }
 
     private fun String?.isNullOrBlankCell(): Boolean = this == null || this.isBlank()
