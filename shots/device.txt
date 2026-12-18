@@ -5,6 +5,6 @@ Starting: Intent { cmp=com.ELE.ADR.Merger/com.example.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: com.ELE.ADR.Merger/com.example.MainActivity
-TotalTime: 2854
-WaitTime: 2981
+TotalTime: 4561
+WaitTime: 4589
 Complete
