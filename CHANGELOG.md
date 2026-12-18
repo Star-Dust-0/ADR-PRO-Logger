@@ -3,7 +3,7 @@
 ## [2.1.0] - 2026-12-18
 
 ### Fixed
-- Correct CSV parsing for quoted commas/semicolons, escaped quotes, and multiline records.
+- Correct CSV parsing for quoted commas/semicolons, escaped quotes, decimal-comma semicolon CSV, and multiline records.
 - Correct detailed CSV escaping for filenames and extracted values.
 - Reject invalid Excel cell references outside worksheet bounds.
 - Prevent silent success when the selected output document cannot be opened.
