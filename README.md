@@ -38,6 +38,17 @@ Whether your workflow uses the current **ADR LOGER PRO** output or pre-aggregate
 - **Keep records accessible:** review previous batches in the on-device history and export results when needed.
 - **Use the interface you prefer:** English and Arabic are supported, including right-to-left layout, with light and dark themes.
 
+## App preview
+
+These screenshots are captured from the **real Android app running in a GitHub Actions emulator**. The workflow uses the app's built-in demo data, so no customer or laboratory records are included.
+
+<p align="center">
+  <img src="docs/screenshots/adr-pro-demo.png" width="32%" alt="ADR PRO batch processing demo screen">
+  <img src="docs/screenshots/adr-legacy-demo.png" width="32%" alt="ADR legacy logger demo screen">
+</p>
+
+The screenshots are refreshed automatically after changes are pushed to `main`. You can also run the workflow manually from the repository's **Actions → Android app screenshots → Run workflow** page.
+
 ## Key features
 
 ### Two logger workflows
