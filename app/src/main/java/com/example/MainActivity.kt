@@ -23,16 +23,14 @@ import com.example.data.model.LoggerMode
 import com.example.data.model.MachineStatus
 import com.example.databinding.ActivityMainBinding
 import com.example.databinding.DialogCsvPreviewBinding
-import com.example.databinding.SheetHistoryBinding
+import com.example.ui.HistoryBottomSheetFragment
 import com.example.ui.SettingsActivity
-import com.example.ui.adapters.HistoryAdapter
 import com.example.ui.adapters.LegacyFileAdapter
 import com.example.ui.adapters.ProSubFolderAdapter
 import com.example.ui.adapters.SampleRowAdapter
 import com.example.utils.OpenReadOnlyTree
 import com.example.utils.UpdateChecker
 import com.example.viewmodel.CsvAggregatorViewModel
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.tabs.TabLayout
 import dev.oneuiproject.oneui.widget.SemToast
 import kotlinx.coroutines.flow.combine
@@ -438,33 +436,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistorySheet() {
-        val dialog = BottomSheetDialog(this)
-        val sheetBinding = SheetHistoryBinding.inflate(layoutInflater)
-        dialog.setContentView(sheetBinding.root)
-
-        val adapter = HistoryAdapter(
-            onSelect = { batch ->
+        val sheet = HistoryBottomSheetFragment()
+        sheet.listener = object : HistoryBottomSheetFragment.Listener {
+            override fun onHistorySelected(batch: com.example.data.db.BatchHistoryEntity) {
                 viewModel.setLoggerMode(LoggerMode.PRO)
                 ignoreTabCallback = true
                 binding.modeTabs.getTabAt(0)?.select()
                 ignoreTabCallback = false
                 viewModel.loadHistoryBatch(batch)
-                dialog.dismiss()
-            },
-            onDelete = { id -> viewModel.deleteHistoryItem(id) },
-        )
-        sheetBinding.rvHistory.layoutManager = LinearLayoutManager(this)
-        sheetBinding.rvHistory.adapter = adapter
+                sheet.dismiss()
+            }
 
-        val job = lifecycleScope.launch {
-            viewModel.historyList.collect { list ->
-                sheetBinding.tvHistoryEmpty.isVisible = list.isEmpty()
-                sheetBinding.rvHistory.isVisible = list.isNotEmpty()
-                adapter.submitList(list)
+            override fun onHistoryDeleted(id: Long) {
+                viewModel.deleteHistoryItem(id)
             }
         }
-        dialog.setOnDismissListener { job.cancel() }
-        dialog.show()
+        sheet.show(supportFragmentManager, "history")
     }
 
     private fun showDisconnectDialog() {

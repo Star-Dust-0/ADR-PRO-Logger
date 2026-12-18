@@ -7,12 +7,10 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.R
-import com.example.data.db.BatchHistoryEntity
 import com.example.data.model.CsvSampleItem
 import com.example.data.model.ExtractionStatus
 import com.example.data.model.LegacyCsvFile
 import com.example.data.model.TestSubFolder
-import com.example.databinding.ItemHistoryRowBinding
 import com.example.databinding.ItemLegacyFileBinding
 import com.example.databinding.ItemProSubfolderBinding
 import com.example.databinding.ItemSampleRowBinding
@@ -107,36 +105,3 @@ class SampleRowAdapter(
     }
 }
 
-class HistoryAdapter(
-    private val onSelect: (BatchHistoryEntity) -> Unit,
-    private val onDelete: (Long) -> Unit,
-) : ListAdapter<BatchHistoryEntity, HistoryAdapter.VH>(DIFF) {
-
-    private val fmt = SimpleDateFormat("yyyy/MM/dd - HH:mm", Locale.US)
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-        VH(ItemHistoryRowBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-
-    override fun onBindViewHolder(holder: VH, position: Int) {
-        val item = getItem(position)
-        val ctx = holder.binding.root.context
-        holder.binding.tvHistoryTitle.text = item.folderName
-        holder.binding.tvHistoryMeta.text = ctx.getString(
-            R.string.history_item_samples_cell,
-            fmt.format(Date(item.processedTimestamp)),
-            item.sampleCount,
-            item.targetCell,
-        )
-        holder.binding.root.setOnClickListener { onSelect(item) }
-        holder.binding.btnDeleteHistory.setOnClickListener { onDelete(item.id) }
-    }
-
-    class VH(val binding: ItemHistoryRowBinding) : RecyclerView.ViewHolder(binding.root)
-
-    companion object {
-        private val DIFF = object : DiffUtil.ItemCallback<BatchHistoryEntity>() {
-            override fun areItemsTheSame(a: BatchHistoryEntity, b: BatchHistoryEntity) = a.id == b.id
-            override fun areContentsTheSame(a: BatchHistoryEntity, b: BatchHistoryEntity) = a == b
-        }
-    }
-}
