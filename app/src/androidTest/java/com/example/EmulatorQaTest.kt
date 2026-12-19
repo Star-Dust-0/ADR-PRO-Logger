@@ -31,7 +31,10 @@ class EmulatorQaTest {
     private val shots = File(ctx.getExternalFilesDir(null), "qa").apply { mkdirs() }
 
     private fun launchApp() {
-        val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+        // Name the activity directly: getLaunchIntentForPackage() can come back null right after a
+        // framework restart (system locale change), and the component is known here.
+        val intent = (ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            ?: Intent().setClassName(ctx.packageName, "com.example.MainActivity"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ctx.startActivity(intent)
         device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 20000)
