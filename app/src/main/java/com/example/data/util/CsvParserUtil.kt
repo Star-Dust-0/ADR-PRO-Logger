@@ -2,6 +2,7 @@ package com.example.data.util
 
 import android.content.Context
 import android.net.Uri
+import com.example.R
 import com.example.data.model.CsvSampleItem
 import com.example.data.model.ExtractionStatus
 import com.example.data.model.LegacyCsvFile
@@ -193,12 +194,23 @@ object CsvParserUtil {
         return raw.toString() to rows
     }
 
-    /** Extracts the target cell from a local file (usually a cache copy of a machine file). */
-    fun extractCellFromCsvFile(file: File, fileName: String, uriString: String, targetCell: String = "B9"): CsvSampleItem {
+    /**
+     * Extracts the target cell from a local file (usually a cache copy of a machine file).
+     *
+     * [context] only supplies localized text: without it the item carries the status enum and no
+     * message, and the UI shows its own localized label. No user-visible English is produced here.
+     */
+    fun extractCellFromCsvFile(
+        file: File,
+        fileName: String,
+        uriString: String,
+        targetCell: String = "B9",
+        context: Context? = null,
+    ): CsvSampleItem {
         val ref = parseCellReference(targetCell)
             ?: return CsvSampleItem(
-                fileName, fileName, uriString, "Format Error", null, targetCell, 0, "",
-                ExtractionStatus.READ_ERROR, "Invalid Cell Code (e.g. B9)", emptyList(),
+                fileName, fileName, uriString, "-", null, targetCell, 0, "",
+                ExtractionStatus.READ_ERROR, context?.getString(R.string.parser_error_invalid_cell), emptyList(),
             )
         val (targetRow, targetCol) = ref
         val preview = ArrayList<List<String>>()
@@ -219,9 +231,9 @@ object CsvParserUtil {
                 if (rowIndex > targetRow) {
                     if (cellValue.isNullOrBlankCell()) {
                         CsvSampleItem(
-                            fileName, fileName, uriString, "Empty Cell", null, targetCell,
+                            fileName, fileName, uriString, "-", null, targetCell,
                             targetRow + 1, letters, ExtractionStatus.EMPTY_CELL,
-                            "Cell $targetCell is empty in this file", preview,
+                            context?.getString(R.string.parser_error_cell_empty, targetCell), preview,
                         )
                     } else {
                         val v = cellValue ?: ""
@@ -232,16 +244,17 @@ object CsvParserUtil {
                     }
                 } else {
                     CsvSampleItem(
-                        fileName, fileName, uriString, "Short File", null, targetCell,
+                        fileName, fileName, uriString, "-", null, targetCell,
                         targetRow + 1, letters, ExtractionStatus.FILE_TOO_SHORT,
-                        "File only has $rowIndex rows (Required row ${targetRow + 1})", preview,
+                        context?.getString(R.string.parser_error_short_file, rowIndex, targetRow + 1), preview,
                     )
                 }
             }
         } catch (e: Exception) {
             CsvSampleItem(
-                fileName, fileName, uriString, "Error", null, targetCell, 0, "",
-                ExtractionStatus.READ_ERROR, e.localizedMessage ?: "Error occurred while reading file", preview,
+                fileName, fileName, uriString, "-", null, targetCell, 0, "",
+                ExtractionStatus.READ_ERROR,
+                e.localizedMessage ?: context?.getString(R.string.parser_error_read), preview,
             )
         }
     }
@@ -255,11 +268,11 @@ object CsvParserUtil {
     ): CsvSampleItem {
         val snapshot = snapshotToCache(context, uri, fileName)
             ?: return CsvSampleItem(
-                fileName, fileName, uri.toString(), "Read Error", null, targetCell, 0, "",
-                ExtractionStatus.READ_ERROR, "Could not copy the file from the machine", emptyList(),
+                fileName, fileName, uri.toString(), "-", null, targetCell, 0, "",
+                ExtractionStatus.READ_ERROR, context.getString(R.string.parser_error_copy), emptyList(),
             )
         return try {
-            extractCellFromCsvFile(snapshot, fileName, uri.toString(), targetCell)
+            extractCellFromCsvFile(snapshot, fileName, uri.toString(), targetCell, context)
         } finally {
             snapshot.delete()
         }

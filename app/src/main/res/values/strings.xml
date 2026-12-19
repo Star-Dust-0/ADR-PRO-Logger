@@ -172,4 +172,13 @@
     <string name="toast_history_loaded">Loaded history for %1$s</string>
     <string name="error_invalid_cell_ref">Enter a valid Excel cell reference, e.g. B9</string>
     <string name="save_location_same_volume_error">That is the machine\'s drive. Choose a folder on the phone instead.</string>
+    <string name="status_success">Success</string>
+    <string name="status_empty_cell">Empty cell</string>
+    <string name="status_short_file">File too short</string>
+    <string name="status_read_error">Read error</string>
+    <string name="parser_error_cell_empty">Cell %1$s is empty in this file</string>
+    <string name="parser_error_short_file">File only has %1$d rows (row %2$d is required)</string>
+    <string name="parser_error_invalid_cell">Invalid cell code, e.g. B9</string>
+    <string name="parser_error_read">Could not read this file</string>
+    <string name="parser_error_copy">Could not copy the file from the machine</string>
 </resources>

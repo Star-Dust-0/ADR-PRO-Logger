@@ -407,10 +407,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCellInspectorDialog(item: CsvSampleItem) {
         val dlgBinding = DialogCsvPreviewBinding.inflate(layoutInflater)
+        val shownValue = if (item.status == com.example.data.model.ExtractionStatus.SUCCESS) {
+            item.extractedValue
+        } else {
+            getString(statusLabel(item.status))
+        }
         dlgBinding.tvPreviewMeta.text = getString(
             R.string.inspector_dialog_extracted,
             item.targetCell,
-            item.extractedValue,
+            shownValue,
         )
         val previewText = buildString {
             item.rawPreviewGrid.forEachIndexed { idx, row ->
@@ -424,6 +429,13 @@ class MainActivity : AppCompatActivity() {
             .setView(dlgBinding.root)
             .setPositiveButton(R.string.btn_close, null)
             .show()
+    }
+
+    private fun statusLabel(status: com.example.data.model.ExtractionStatus): Int = when (status) {
+        com.example.data.model.ExtractionStatus.SUCCESS -> R.string.status_success
+        com.example.data.model.ExtractionStatus.EMPTY_CELL -> R.string.status_empty_cell
+        com.example.data.model.ExtractionStatus.FILE_TOO_SHORT -> R.string.status_short_file
+        com.example.data.model.ExtractionStatus.READ_ERROR -> R.string.status_read_error
     }
 
     private fun showLegacyPreviewDialog(preview: LegacyPreviewData) {

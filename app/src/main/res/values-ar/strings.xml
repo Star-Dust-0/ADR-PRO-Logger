@@ -172,4 +172,13 @@
     <string name="toast_history_loaded">اتحمّل سجل %1$s</string>
     <string name="error_invalid_cell_ref">اكتب مرجع خلية صحيح، مثل B9</string>
     <string name="save_location_same_volume_error">ده درايف الماكينة. اختر مجلد على الموبايل بدلًا منه.</string>
+    <string name="status_success">نجح</string>
+    <string name="status_empty_cell">الخلية فاضية</string>
+    <string name="status_short_file">الملف أقصر من المطلوب</string>
+    <string name="status_read_error">خطأ في القراءة</string>
+    <string name="parser_error_cell_empty">الخلية %1$s فاضية في الملف ده</string>
+    <string name="parser_error_short_file">الملف فيه %1$d سطر بس (محتاج السطر %2$d)</string>
+    <string name="parser_error_invalid_cell">مرجع الخلية غير صحيح، مثال B9</string>
+    <string name="parser_error_read">مش قادر أقرأ الملف ده</string>
+    <string name="parser_error_copy">مش قادر أنسخ الملف من الماكينة</string>
 </resources>

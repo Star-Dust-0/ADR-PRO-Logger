@@ -882,18 +882,18 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             Thread.sleep(900)
             if (isStillChanging(context, uri)) {
                 return CsvSampleItem(
-                    name, name, uri.toString(), "Busy", null, target, 0, "",
+                    name, name, uri.toString(), "-", null, target, 0, "",
                     ExtractionStatus.READ_ERROR, context.getString(R.string.error_file_busy), emptyList(),
                 )
             }
         }
         val snapshot = snapshotUriOrLocalFile(context, uri, name)
             ?: return CsvSampleItem(
-                name, name, uri.toString(), "Read Error", null, target, 0, "",
+                name, name, uri.toString(), "-", null, target, 0, "",
                 ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
             )
         return try {
-            CsvParserUtil.extractCellFromCsvFile(snapshot, name, uri.toString(), target)
+            CsvParserUtil.extractCellFromCsvFile(snapshot, name, uri.toString(), target, context)
         } finally {
             if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
         }
