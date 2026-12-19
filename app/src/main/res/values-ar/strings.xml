@@ -181,4 +181,7 @@
     <string name="parser_error_invalid_cell">مرجع الخلية غير صحيح، مثال B9</string>
     <string name="parser_error_read">مش قادر أقرأ الملف ده</string>
     <string name="parser_error_copy">مش قادر أنسخ الملف من الماكينة</string>
+    <string name="error_open_document">مش قادر أفتح المستند المختار للكتابة</string>
+    <string name="share_subject">نتايج ADR PRO - %1$s</string>
+    <string name="share_body">قيم الخلية %1$s لعدد %2$d عينة من مجلد %3$s</string>
 </resources>

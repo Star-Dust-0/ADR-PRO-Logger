@@ -33,7 +33,9 @@ import com.example.utils.UpdateChecker
 import com.example.viewmodel.CsvAggregatorViewModel
 import com.google.android.material.tabs.TabLayout
 import dev.oneuiproject.oneui.widget.SemToast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,7 +87,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        UpdateChecker.init(this)
+        // init() tidies the cached update APKs; that is disk work, so it does not run on the main thread.
+        lifecycleScope.launch(Dispatchers.IO) { UpdateChecker.init(this@MainActivity) }
         UpdateChecker.autoCheck(this)
 
         setupAdapters()
@@ -165,10 +168,13 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnProShare.setOnClickListener { viewModel.shareCombinedCsv(this) }
         binding.btnProSave.setOnClickListener {
-            if (!viewModel.saveCombinedCsvToSaveLocation(this)) {
-                val folder = viewModel.folderName.value.ifEmpty { "29_07_26" }
-                val t = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                createProCsvLauncher.launch("Merge_${folder}_$t.csv")
+            // The save writes to SAF, so it runs off the main thread; the picker opens if it could not.
+            lifecycleScope.launch {
+                if (!viewModel.saveCombinedCsvToSaveLocation(this@MainActivity)) {
+                    val folder = viewModel.folderName.value.ifEmpty { "29_07_26" }
+                    val t = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                    createProCsvLauncher.launch("Merge_${folder}_$t.csv")
+                }
             }
         }
 
@@ -215,24 +221,16 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                // Observe toast messages
+                // One-shot toasts: delivered once, never replayed on a recreated activity.
                 launch {
-                    viewModel.toastMessage.collect { msg ->
-                        if (msg != null) {
-                            SemToast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
-                            viewModel.clearToast()
-                        }
+                    viewModel.toastEvents.collect { msg ->
+                        SemToast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                     }
                 }
 
-                // Observe legacy CSV preview dialog
+                // One-shot legacy CSV preview dialog
                 launch {
-                    viewModel.legacyPreview.collect { preview ->
-                        if (preview != null) {
-                            showLegacyPreviewDialog(preview)
-                            viewModel.dismissLegacyPreview()
-                        }
-                    }
+                    viewModel.legacyPreview.collect { preview -> showLegacyPreviewDialog(preview) }
                 }
 
                 // Observe LoggerMode + memory state for both modes
@@ -245,7 +243,7 @@ class MainActivity : AppCompatActivity() {
                         viewModel.legacyRootFolderName,
                     ) { mode, proName, proStatus, proFolders, legacyName ->
                         ModeMemoryHeader(mode, proName, proStatus, proFolders, legacyName)
-                    }.combine(
+                    }.distinctUntilChanged().combine(
                         combine(viewModel.legacyMachineStatus, viewModel.legacyFilesList) { s, f -> s to f },
                     ) { header, (legacyStatus, legacyFiles) ->
                         renderMemoryCard(
@@ -270,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                         viewModel.progress,
                     ) { mode, folder, cell, processing, progress ->
                         ProBatchMeta(mode, folder, cell, processing, progress)
-                    }.combine(
+                    }.distinctUntilChanged().combine(
                         combine(viewModel.extractedItems, viewModel.summaryStats, viewModel.combinedCsvContent) { items, stats, csv ->
                             Triple(items, stats, csv)
                         },

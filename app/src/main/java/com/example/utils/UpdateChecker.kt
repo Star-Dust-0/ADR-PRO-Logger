@@ -10,7 +10,10 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Looks for a newer ADR PRO release on GitHub. It is built to cost almost nothing:
@@ -34,6 +37,12 @@ object UpdateChecker {
 
     /** Release assets are named ADR-PRO-v1.0.2.apk (the tag carries the leading "v"). */
     private val ASSET = Regex("^ADR-PRO-v?([0-9]+(?:\\.[0-9]+)*)\\.apk$")
+
+    /** A GitHub asset digest is sha256:<64 lowercase hex>. */
+    private val SHA256 = Regex("^[0-9a-f]{64}$")
+
+    /** One scope for the single check at a time; nothing outlives the app process. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     sealed class State {
         object Idle : State()
@@ -89,7 +98,7 @@ object UpdateChecker {
         val url = p.getString(K_URL, null) ?: return null
         val size = p.getLong(K_SIZE, 0L)
         val sha = p.getString(K_SHA, null)?.lowercase(Locale.ROOT) ?: return null
-        if (!safeUrl(url) || size <= 0L || !Regex("^[0-9a-f]{64}$").matches(sha)) return null
+        if (!safeUrl(url) || size <= 0L || !SHA256.matches(sha)) return null
         return Asset(version, url, size, sha)
     }
 
@@ -120,17 +129,19 @@ object UpdateChecker {
         inFlight = true
         state = State.Checking
         val app = c.applicationContext
-        thread(name = "update-check", isDaemon = true) {
+        scope.launch {
             var next: State = State.Failed
+            var conn: HttpURLConnection? = null
             try {
                 val p = sp(app)
-                val conn = URL(API).openConnection() as HttpURLConnection
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
+                val opened = URL(API).openConnection() as HttpURLConnection
+                conn = opened
+                opened.connectTimeout = 8000
+                opened.readTimeout = 8000
                 conn.setRequestProperty("Accept", "application/vnd.github+json")
                 conn.setRequestProperty("User-Agent", "ADR-PRO")
-                p.getString(K_ETAG, null)?.let { conn.setRequestProperty("If-None-Match", it) }
-                val code = conn.responseCode
+                p.getString(K_ETAG, null)?.let { opened.setRequestProperty("If-None-Match", it) }
+                val code = opened.responseCode
                 if (code == 304) {
                     val known = p.getString(K_LATEST, null)
                     next = if (known != null && newer(known, currentVersion(app))) State.Available(known) else State.UpToDate
@@ -142,21 +153,26 @@ object UpdateChecker {
                         }
                     }
                 } else if (code == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val body = opened.inputStream.bufferedReader().use { it.readText() }
                     val found = releaseAsset(JSONObject(body))
                     if (found != null) {
                         val latest = found.version
-                        p.edit().putString(K_LATEST, latest).putString(K_ETAG, conn.getHeaderField("ETag"))
+                        p.edit().putString(K_LATEST, latest).putString(K_ETAG, opened.getHeaderField("ETag"))
                             .putString(K_URL, found.url).putLong(K_SIZE, found.size).putString(K_SHA, found.sha256).apply()
                         asset = found
                         next = if (newer(latest, currentVersion(app))) State.Available(latest) else State.UpToDate
                     }
                 }
-                conn.disconnect()
                 // The day counts only when GitHub answered, so a failed try is retried at the next open.
                 if (next !is State.Failed) p.edit().putString(K_DAY, today()).apply()
             } catch (t: Throwable) {
                 android.util.Log.w("UpdateChecker", "check failed", t)
+            } finally {
+                // A socket must never survive an exception.
+                try {
+                    conn?.disconnect()
+                } catch (_: Throwable) {
+                }
             }
             state = next
             inFlight = false
@@ -173,7 +189,7 @@ object UpdateChecker {
             if (!safeUrl(url)) continue
             // Never install an update that cannot be verified against GitHub's release digest.
             val sha = a.optString("digest").removePrefix("sha256:").lowercase(Locale.ROOT)
-                .takeIf { Regex("^[0-9a-f]{64}$").matches(it) } ?: continue
+                .takeIf { SHA256.matches(it) } ?: continue
             val size = a.optLong("size", 0L)
             if (size <= 0L) continue
             return Asset(m.groupValues[1], url, size, sha)

@@ -29,10 +29,14 @@ import com.example.data.model.TestSubFolder
 import com.example.data.util.CsvParserUtil
 import com.example.utils.StoragePrefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -130,21 +134,42 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     )
     val legacyMachineStatus: StateFlow<MachineStatus> = _legacyMachineStatus.asStateFlow()
 
-    private val _legacyPreview = MutableStateFlow<LegacyPreviewData?>(null)
-    val legacyPreview: StateFlow<LegacyPreviewData?> = _legacyPreview.asStateFlow()
+    // One-shot events: a dialog or a toast must be delivered once, not replayed after a rotation.
+    private val _legacyPreviewEvents = Channel<LegacyPreviewData>(Channel.BUFFERED)
+    val legacyPreview = _legacyPreviewEvents.receiveAsFlow()
+
+    @Suppress("unused")
+    private val _legacyPreview = object {
+        var value: LegacyPreviewData? = null
+            set(v) {
+                if (v != null) _legacyPreviewEvents.trySend(v)
+            }
+    }
 
     // --- History & Toast ---
     private val _historyList = MutableStateFlow<List<BatchHistoryEntity>>(emptyList())
     val historyList: StateFlow<List<BatchHistoryEntity>> = _historyList.asStateFlow()
 
-    private val _toastMessage = MutableStateFlow<String?>(null)
-    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+    private val _toastEvents = Channel<String>(Channel.BUFFERED)
+    val toastEvents = _toastEvents.receiveAsFlow()
+
+    @Suppress("unused")
+    private val _toastMessage = object {
+        var value: String? = null
+            set(v) {
+                if (v != null) _toastEvents.trySend(v)
+            }
+    }
 
     /** Legacy export text waiting for the SAF picker; kept here so a recreated activity still has it. */
     var pendingLegacyExportContent: String? = null
 
     private var currentLoadedUris: List<Pair<String, Uri>> = emptyList()
     @Volatile private var cancelBatch = false
+
+    // Only the newest scan / merge may publish state: an older one is cancelled instead of racing it.
+    private var scanJob: Job? = null
+    private var batchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -223,9 +248,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun clearToast() {
-        _toastMessage.value = null
-    }
+    /** Nothing to clear now that a toast is a single event; kept so callers stay unchanged. */
+    fun clearToast() = Unit
 
     // =========================================================================
     // ADR LOGER PRO: Machine TEST folder scanning & merging
@@ -234,15 +258,18 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     fun saveRootTestUri(uri: Uri) {
         val context = getApplication<Application>()
         takeReadOnlyGrant(context, uri)
-        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
-        prefs.edit()
-            .putString(KEY_PRO_ROOT_URI, uri.toString())
-            .putString(KEY_PRO_ROOT_NAME, name)
-            .apply()
         _rootTestUriString.value = uri.toString()
-        _rootFolderName.value = name
-        _toastMessage.value = context.getString(R.string.toast_root_saved)
-        scanRootTestDirectory()
+        // DocumentFile.fromTreeUri() is Binder IPC to the drive's provider: never on the main thread.
+        viewModelScope.launch(Dispatchers.IO) {
+            val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
+            prefs.edit()
+                .putString(KEY_PRO_ROOT_URI, uri.toString())
+                .putString(KEY_PRO_ROOT_NAME, name)
+                .apply()
+            _rootFolderName.value = name
+            _toastMessage.value = context.getString(R.string.toast_root_saved)
+            scanRootTestDirectory()
+        }
     }
 
     fun scanRootTestDirectory() {
@@ -252,7 +279,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             _subFoldersList.value = emptyList()
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             _machineStatus.value = MachineStatus.CHECKING
             val context = getApplication<Application>()
@@ -313,15 +341,17 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     fun saveLegacyRootUri(uri: Uri) {
         val context = getApplication<Application>()
         takeReadOnlyGrant(context, uri)
-        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
-        prefs.edit()
-            .putString(KEY_LEGACY_ROOT_URI, uri.toString())
-            .putString(KEY_LEGACY_ROOT_NAME, name)
-            .apply()
         _legacyRootUriString.value = uri.toString()
-        _legacyRootFolderName.value = name
-        _toastMessage.value = context.getString(R.string.toast_root_saved)
-        scanLegacyTestDirectory()
+        viewModelScope.launch(Dispatchers.IO) {
+            val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
+            prefs.edit()
+                .putString(KEY_LEGACY_ROOT_URI, uri.toString())
+                .putString(KEY_LEGACY_ROOT_NAME, name)
+                .apply()
+            _legacyRootFolderName.value = name
+            _toastMessage.value = context.getString(R.string.toast_root_saved)
+            scanLegacyTestDirectory()
+        }
     }
 
     fun scanLegacyTestDirectory() {
@@ -331,7 +361,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             _legacyFilesList.value = emptyList()
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch(Dispatchers.IO) {
             _isLegacySyncing.value = true
             _legacyMachineStatus.value = MachineStatus.CHECKING
             val context = getApplication<Application>()
@@ -398,7 +429,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             val context = getApplication<Application>()
             val uri = Uri.parse(file.uriString)
             if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
-                Thread.sleep(900)
+                delay(900)
                 if (isStillChanging(context, uri)) {
                     _toastMessage.value = context.getString(R.string.error_file_busy)
                     return@launch
@@ -436,7 +467,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) {
             val uri = Uri.parse(file.uriString)
             if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
-                Thread.sleep(900)
+                delay(900)
                 if (isStillChanging(context, uri)) {
                     _toastMessage.value = context.getString(R.string.error_file_busy)
                     return@launch
@@ -503,13 +534,15 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun writeTextToUri(context: Context, destUri: Uri, content: String) {
-        try {
-            val output = context.contentResolver.openOutputStream(destUri)
-                ?: throw java.io.IOException("Unable to open the selected document for writing")
-            output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
-            _toastMessage.value = context.getString(R.string.toast_save_success)
-        } catch (e: Exception) {
-            _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val output = context.contentResolver.openOutputStream(destUri)
+                    ?: throw java.io.IOException(context.getString(R.string.error_open_document))
+                output.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                _toastMessage.value = context.getString(R.string.toast_save_success)
+            } catch (e: Exception) {
+                _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
+            }
         }
     }
 
@@ -568,7 +601,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         null
     }
 
-    private fun waitForMachineVolume(context: Context, treeUri: Uri): Boolean {
+    private suspend fun waitForMachineVolume(context: Context, treeUri: Uri): Boolean {
         val volumeId = volumeIdOf(treeUri)
         val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
         val deadline = SystemClock.elapsedRealtime() + 8000
@@ -582,14 +615,14 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             val mounted = volume == null || state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
             if (!mounted) {
                 stableSince = 0L
-                Thread.sleep(400)
+                delay(400)
                 continue
             }
             if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
             if (SystemClock.elapsedRealtime() - stableSince >= 1500) {
                 return canOpenTree(context, treeUri)
             }
-            Thread.sleep(250)
+            delay(250)
         }
         return false
     }
@@ -661,11 +694,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             )
         } catch (_: Exception) {
         }
-        val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "Selected folder"
-        prefs.edit().putString(KEY_SAVE_TREE_URI, uri.toString()).putString(KEY_SAVE_TREE_NAME, name).apply()
-        _saveTreeUriString.value = uri.toString()
-        _saveLocationName.value = name
-        _toastMessage.value = context.getString(R.string.toast_save_location_set, name)
+        viewModelScope.launch(Dispatchers.IO) {
+            val name = DocumentFile.fromTreeUri(context, uri)?.name ?: uri.lastPathSegment ?: "Selected folder"
+            prefs.edit().putString(KEY_SAVE_TREE_URI, uri.toString()).putString(KEY_SAVE_TREE_NAME, name).apply()
+            _saveTreeUriString.value = uri.toString()
+            _saveLocationName.value = name
+            _toastMessage.value = context.getString(R.string.toast_save_location_set, name)
+        }
     }
 
     fun clearSaveLocation() {
@@ -729,16 +764,16 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun saveCombinedCsvToSaveLocation(context: Context): Boolean {
-        val chosen = _saveTreeUriString.value ?: return false
+    suspend fun saveCombinedCsvToSaveLocation(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val chosen = _saveTreeUriString.value ?: return@withContext false
         val content = _combinedCsvContent.value
-        if (content.isEmpty()) return false
+        if (content.isEmpty()) return@withContext false
         val folder = _folderName.value.ifEmpty { "29_07_26" }
         var safe = Regex("[^a-zA-Z0-9_\\-]").replace(folder, "_")
         if (safe.isEmpty()) safe = "LOG"
         val timeStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
         val fileName = "Merge_${safe}_$timeStr.csv"
-        return if (writeToTree(context, Uri.parse(chosen), fileName, content)) {
+        if (writeToTree(context, Uri.parse(chosen), fileName, content)) {
             _toastMessage.value = context.getString(R.string.toast_saved_to, _saveLocationName.value ?: fileName)
             true
         } else {
@@ -835,7 +870,8 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private fun processLoadedUris() {
-        viewModelScope.launch(Dispatchers.IO) {
+        batchJob?.cancel()
+        batchJob = viewModelScope.launch(Dispatchers.IO) {
             _isProcessing.value = true
             cancelBatch = false
             val context = getApplication<Application>()
@@ -877,9 +913,9 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private fun readOneSample(context: Context, name: String, uri: Uri, target: String): CsvSampleItem {
+    private suspend fun readOneSample(context: Context, name: String, uri: Uri, target: String): CsvSampleItem {
         if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
-            Thread.sleep(900)
+            delay(900)
             if (isStillChanging(context, uri)) {
                 return CsvSampleItem(
                     name, name, uri.toString(), "-", null, target, 0, "",
@@ -899,10 +935,10 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private fun isStillChanging(context: Context, uri: Uri): Boolean = try {
+    private suspend fun isStillChanging(context: Context, uri: Uri): Boolean = try {
         val doc = DocumentFile.fromSingleUri(context, uri) ?: return false
         val first = doc.length() to doc.lastModified()
-        Thread.sleep(300)
+        delay(300)
         val second = doc.length() to doc.lastModified()
         first != second
     } catch (_: Throwable) {
@@ -938,27 +974,26 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             CsvParserUtil.buildCombinedCsvString(_extractedItems.value, _targetCell.value, _outputFormat.value)
     }
 
-    private fun saveToHistoryDb(folderName: String, items: List<CsvSampleItem>, stats: BatchSummaryStats, csvOutput: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            // Keep the existing column readable for old history entries while encoding new
-            // values as JSON so commas, quotes, and line breaks cannot corrupt the record.
-            val valuesJson = org.json.JSONArray().apply {
-                items.forEach { put(it.extractedValue) }
-            }.toString()
-            batchDao.insertBatch(
-                BatchHistoryEntity(
-                    folderName = folderName,
-                    processedTimestamp = System.currentTimeMillis(),
-                    sampleCount = stats.totalFiles,
-                    targetCell = _targetCell.value,
-                    summaryAverage = stats.averageValue,
-                    summaryMax = stats.maxValue,
-                    summaryMin = stats.minValue,
-                    extractedValuesJson = valuesJson,
-                    csvOutputText = csvOutput,
-                ),
-            )
-        }
+    private suspend fun saveToHistoryDb(folderName: String, items: List<CsvSampleItem>, stats: BatchSummaryStats, csvOutput: String) {
+        // Already running on Dispatchers.IO: no second coroutine.
+        // Keep the existing column readable for old history entries while encoding new
+        // values as JSON so commas, quotes, and line breaks cannot corrupt the record.
+        val valuesJson = org.json.JSONArray().apply {
+            items.forEach { put(it.extractedValue) }
+        }.toString()
+        batchDao.insertBatch(
+            BatchHistoryEntity(
+                folderName = folderName,
+                processedTimestamp = System.currentTimeMillis(),
+                sampleCount = stats.totalFiles,
+                targetCell = _targetCell.value,
+                summaryAverage = stats.averageValue,
+                summaryMax = stats.maxValue,
+                summaryMin = stats.minValue,
+                extractedValuesJson = valuesJson,
+                csvOutputText = csvOutput,
+            ),
+        )
     }
 
     fun shareCombinedCsv(context: Context) {
@@ -967,25 +1002,39 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             _toastMessage.value = context.getString(R.string.table_empty_state)
             return
         }
-        try {
-            val folder = _folderName.value.ifEmpty { "29_07_26" }
-            val timeStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-            val file = File(context.cacheDir, "Compression_Merge_${folder}_$timeStr.csv")
-            file.writeText(content, Charsets.UTF_8)
-            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/csv"
-                putExtra(Intent.EXTRA_SUBJECT, "ADR PRO Results - $folder")
-                putExtra(
-                    Intent.EXTRA_TEXT,
-                    "Extracted cell ${_targetCell.value} values for ${_summaryStats.value.totalFiles} samples from folder $folder",
-                )
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val folder = _folderName.value.ifEmpty { "29_07_26" }
+                val timeStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                // Share files pile up in the cache: anything older than an hour goes first.
+                val cutoff = System.currentTimeMillis() - 60L * 60L * 1000L
+                context.cacheDir.listFiles()
+                    ?.filter { it.isFile && it.name.startsWith("Compression_Merge_") && it.lastModified() < cutoff }
+                    ?.forEach { it.delete() }
+                val file = File(context.cacheDir, "Compression_Merge_${folder}_$timeStr.csv")
+                file.writeText(content, Charsets.UTF_8)
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                withContext(Dispatchers.Main) {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/csv"
+                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_subject, folder))
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            context.getString(
+                                R.string.share_body,
+                                _targetCell.value,
+                                _summaryStats.value.totalFiles,
+                                folder,
+                            ),
+                        )
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.btn_share)))
+                }
+            } catch (e: Exception) {
+                _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
             }
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.btn_share)))
-        } catch (e: Exception) {
-            _toastMessage.value = context.getString(R.string.toast_save_error, e.localizedMessage ?: "")
         }
     }
 

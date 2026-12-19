@@ -12,7 +12,10 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** The one place that knows how an APK reaches the system installer. */
 interface ApkInstaller {
@@ -24,7 +27,8 @@ object SystemApkInstaller : ApkInstaller {
     override fun install(context: Context, apk: File) {
         val app = context.applicationContext
         // First time only: "Install unknown apps" for ADR PRO. The user switches it on and comes back.
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+        // minSdk is 26, so the "install unknown apps" gate always exists.
+        if (!app.packageManager.canRequestPackageInstalls()) {
             app.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -58,13 +62,13 @@ object UpdateFlow {
         get() = _state.value
         private set(value) { _state.value = value }
 
-    private val _progressScreen = MutableStateFlow(false)
-    val progressScreenFlow: StateFlow<Boolean> = _progressScreen.asStateFlow()
-    var progressScreen: Boolean
-        get() = _progressScreen.value
-        set(value) { _progressScreen.value = value }
-
     var installer: ApkInstaller = SystemApkInstaller
+
+    /** Download and cancel run here instead of on a bare thread. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** A GitHub digest is 64 hex characters; release assets are checked against it. */
+    private val SHA256 = Regex("^[0-9a-fA-F]{64}$")
 
     @Volatile private var cancelled = false
     @Volatile private var running = false
@@ -101,16 +105,14 @@ object UpdateFlow {
             return
         }
         val digest = a.sha256
-        if (a.size <= 0L || digest == null ||
-            !Regex("^[0-9a-fA-F]{64}$").matches(digest) || !UpdateChecker.safeUrl(a.url)) {
+        if (a.size <= 0L || digest == null || !SHA256.matches(digest) || !UpdateChecker.safeUrl(a.url)) {
             state = State.Failed
             return
         }
         running = true
         cancelled = false
         state = State.Downloading(0, 0, a.size)
-        progressScreen = true
-        thread(name = "update-download", isDaemon = true) {
+        scope.launch {
             val part = File(dir(app), "ADR-PRO-v${a.version}.apk.part")
             val out = fileFor(app, a.version)
             try {
@@ -157,15 +159,12 @@ object UpdateFlow {
                 if (out.exists()) out.delete()
                 if (!part.renameTo(out)) throw IllegalStateException("could not store the file")
                 state = State.Ready(a.version)
-                progressScreen = false
                 installer.install(app, out)
             } catch (e: InterruptedException) {
                 part.delete()
                 state = State.Idle
-                progressScreen = false
             } catch (t: Throwable) {
                 part.delete()
-                progressScreen = false
                 if (cancelled) state = State.Idle
                 else {
                     android.util.Log.w("UpdateFlow", "download failed", t)
@@ -185,6 +184,6 @@ object UpdateFlow {
         cancelled = true
         state = State.Idle
         val k = current
-        if (k != null) thread(name = "update-cancel", isDaemon = true) { try { k.disconnect() } catch (_: Throwable) {} }
+        if (k != null) scope.launch { try { k.disconnect() } catch (_: Throwable) {} }
     }
 }

@@ -23,7 +23,9 @@ import com.example.utils.UpdateChecker
 import com.example.utils.UpdateFlow
 import com.example.viewmodel.CsvAggregatorViewModel
 import dev.oneuiproject.oneui.widget.SemToast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -46,13 +48,19 @@ class SettingsActivity : AppCompatActivity() {
                 )
             } catch (_: Exception) {
             }
-            val name = DocumentFile.fromTreeUri(this, uri)?.name ?: uri.lastPathSegment ?: "Selected folder"
-            prefs.edit()
-                .putString(CsvAggregatorViewModel.KEY_SAVE_TREE_URI, uri.toString())
-                .putString(CsvAggregatorViewModel.KEY_SAVE_TREE_NAME, name)
-                .apply()
-            SemToast.makeText(this, getString(R.string.toast_save_location_set, name), Toast.LENGTH_SHORT).show()
-            bindPreferences()
+            // Resolving the folder name is Binder IPC to the provider: keep it off the main thread.
+            lifecycleScope.launch(Dispatchers.IO) {
+                val name = DocumentFile.fromTreeUri(this@SettingsActivity, uri)?.name
+                    ?: uri.lastPathSegment ?: "Selected folder"
+                prefs.edit()
+                    .putString(CsvAggregatorViewModel.KEY_SAVE_TREE_URI, uri.toString())
+                    .putString(CsvAggregatorViewModel.KEY_SAVE_TREE_NAME, name)
+                    .apply()
+                withContext(Dispatchers.Main) {
+                    SemToast.makeText(this@SettingsActivity, getString(R.string.toast_save_location_set, name), Toast.LENGTH_SHORT).show()
+                    bindPreferences()
+                }
+            }
         }
     }
 
@@ -84,10 +92,15 @@ class SettingsActivity : AppCompatActivity() {
             contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         } catch (_: Exception) {
         }
-        val name = DocumentFile.fromTreeUri(this, uri)?.name ?: uri.lastPathSegment ?: "TESTS"
-        prefs.edit().putString(uriKey, uri.toString()).putString(nameKey, name).apply()
-        SemToast.makeText(this, getString(R.string.toast_root_saved), Toast.LENGTH_SHORT).show()
-        bindPreferences()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val name = DocumentFile.fromTreeUri(this@SettingsActivity, uri)?.name
+                ?: uri.lastPathSegment ?: "TESTS"
+            prefs.edit().putString(uriKey, uri.toString()).putString(nameKey, name).apply()
+            withContext(Dispatchers.Main) {
+                SemToast.makeText(this@SettingsActivity, getString(R.string.toast_root_saved), Toast.LENGTH_SHORT).show()
+                bindPreferences()
+            }
+        }
     }
 
     private fun bindPreferences() {

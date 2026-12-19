@@ -181,4 +181,7 @@
     <string name="parser_error_invalid_cell">Invalid cell code, e.g. B9</string>
     <string name="parser_error_read">Could not read this file</string>
     <string name="parser_error_copy">Could not copy the file from the machine</string>
+    <string name="error_open_document">Could not open the selected document for writing</string>
+    <string name="share_subject">ADR PRO Results - %1$s</string>
+    <string name="share_body">Extracted cell %1$s values for %2$d samples from folder %3$s</string>
 </resources>
