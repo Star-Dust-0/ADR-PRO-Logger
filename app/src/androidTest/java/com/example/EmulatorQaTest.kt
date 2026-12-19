@@ -202,15 +202,9 @@ class EmulatorQaTest {
         // rather than forcing it in-process, so the screenshot shows the real system state.
         launchApp()
         val arabicDemo = "تجربة سريعة بملفات نموذجية"
-        var found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
-        if (!found) {
-            // Some devices need one recreation for a new app locale to apply.
-            instr.uiAutomation.executeShellCommand("am force-stop ${ctx.packageName}").close()
-            Thread.sleep(1500)
-            launchApp()
-            found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
-        }
+        val found = device.wait(Until.hasObject(By.text(arabicDemo)), 25000)
         shot("04-arabic-dark")
-        assertTrue("Arabic string not on screen", found)
+        val locale = java.util.Locale.getDefault().toString()
+        assertTrue("Arabic string not on screen (device locale was $locale)", found)
     }
 }
