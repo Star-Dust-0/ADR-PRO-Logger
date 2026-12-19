@@ -103,19 +103,32 @@ jobs:
             -validity 10000 -dname "CN=Android Debug" > /dev/null 2>&1
           gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
 
-      - name: Put the device in Arabic and dark mode
-        run: |
-          adb shell cmd uimode night yes || true
-          adb shell cmd locale set-app-locales com.ELE.ADR.Merger --locales ar-EG || true
-
-      - name: Run the four scenarios
+      - name: Run the scenarios
         run: |
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c || true
           set -o pipefail
-          adb shell am instrument -w -r -e class com.example.EmulatorQaTest \
+          # The three scenarios that run in the app's normal light/LTR state.
+          adb shell am instrument -w -r \
+            -e class 'com.example.EmulatorQaTest#scopedStorageSaveWritesToDocumentsAdrLog,com.example.EmulatorQaTest#negativeValuesReportRealMax,com.example.EmulatorQaTest#historyLoadsAfterRotation' \
             com.ELE.ADR.Merger.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrument.log"
           grep -q "OK (" "$RUNNER_TEMP/instrument.log"
+          # Arabic and dark mode last, and only after the app exists: setting an app locale for a
+          # package that is not installed yet silently does nothing.
+          adb shell cmd uimode night yes || true
+          adb shell cmd locale set-app-locales com.ELE.ADR.Merger --locales ar-EG || true
+          adb shell am force-stop com.ELE.ADR.Merger || true
+          adb logcat -c || true
+          adb shell am instrument -w -r -e class 'com.example.EmulatorQaTest#arabicRtlDarkMode' \
+            com.ELE.ADR.Merger.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrument-ar.log"
+          grep -q "OK (" "$RUNNER_TEMP/instrument-ar.log"
+
+      - name: Keep the device log
+        if: always()
+        run: |
+          adb logcat -d -v brief > "$RUNNER_TEMP/logcat.txt" || true
+          tail -200 "$RUNNER_TEMP/logcat.txt" || true
 
       - name: Pull the screenshots
         if: always()
@@ -128,5 +141,9 @@ jobs:
         if: always()
         with:
           name: emulator-qa-screenshots
-          path: qa-shots
+          path: |
+            qa-shots
+            ${{ runner.temp }}/instrument.log
+            ${{ runner.temp }}/instrument-ar.log
+            ${{ runner.temp }}/logcat.txt
           retention-days: 14
