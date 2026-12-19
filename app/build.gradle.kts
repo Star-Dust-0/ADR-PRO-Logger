@@ -12,8 +12,8 @@ android {
     applicationId = "com.ELE.ADR.Merger"
     minSdk = 26
     targetSdk = 36
-    versionCode = 9
-    versionName = "2.1.0"
+    versionCode = 10
+    versionName = "2.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
@@ -37,8 +37,8 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }
@@ -82,7 +82,7 @@ configurations.all {
 }
 
 dependencies {
-    implementation("io.github.oneuiproject:icons:1.1.0")
+    implementation(libs.oneui.icons)
   implementation(libs.oneui.design)
   implementation(libs.androidx.activity.ktx)
   implementation(libs.androidx.constraintlayout)

@@ -3,6 +3,7 @@ agp = "9.3.2"
 kotlin = "2.4.10"
 googleDevtoolsKsp = "2.3.11"
 oneuiDesign = "0.9.20+oneui8"
+oneuiIcons = "1.1.0"
 activityKtx = "1.10.1"
 constraintlayout = "2.2.1"
 documentfile = "1.0.1"
@@ -19,6 +20,7 @@ roborazzi = "1.59.0"
 
 [libraries]
 oneui-design = { module = "io.github.tribalfs:oneui-design", version.ref = "oneuiDesign" }
+oneui-icons = { module = "io.github.oneuiproject:icons", version.ref = "oneuiIcons" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }

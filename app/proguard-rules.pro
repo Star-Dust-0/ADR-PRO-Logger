@@ -14,8 +14,17 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- ADR PRO 2.2.0: R8 keeps for the parts that are reached by name ---
+-keep class com.example.data.db.** { *; }
+-keepclassmembers class * extends androidx.room.RoomDatabase { <init>(); }
+-dontwarn androidx.room.paging.**
+-keep class dev.oneuiproject.oneui.** { *; }
+-keepclassmembers class * { public <init>(...); }
+-keepattributes Signature
+-keepattributes *Annotation*

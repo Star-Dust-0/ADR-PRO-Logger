@@ -2,10 +2,10 @@
 <ThemeMetaData FormatVersion="1.3" GuideVersion="1.4">
     <AppMetaData
         Name="ADR Logger"
-        TargetApi="21"
+        TargetApi="26"
         TargetPackageName="com.ELE.ADR.Merger"
-        VersionCode="4"
-        VersionName="2.0.0">
+        VersionCode="10"
+        VersionName="2.2.0">
         <Include RefName="SESL" />
     </AppMetaData>
 </ThemeMetaData>
