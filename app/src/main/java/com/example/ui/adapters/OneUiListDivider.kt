@@ -20,14 +20,24 @@ class OneUiListDivider(
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint().apply {
+        color = ColorUtils.setAlphaComponent(themeTextColor(context), 31)
+    }
+
+    /**
+     * textColorPrimary can be a plain colour or a colour state list depending on the theme (and on
+     * dark mode), so resolve both shapes and never throw while a list is being set up.
+     */
+    private fun themeTextColor(context: Context): Int {
         val typed = TypedValue()
-        val resolved = context.theme.resolveAttribute(android.R.attr.textColorPrimary, typed, true)
-        val base = if (resolved && typed.resourceId != 0) {
-            ContextCompat.getColor(context, typed.resourceId)
-        } else {
+        if (!context.theme.resolveAttribute(android.R.attr.textColorPrimary, typed, true)) return Color.GRAY
+        if (typed.type >= TypedValue.TYPE_FIRST_COLOR_INT && typed.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            return typed.data
+        }
+        return try {
+            if (typed.resourceId != 0) ContextCompat.getColor(context, typed.resourceId) else Color.GRAY
+        } catch (_: Throwable) {
             Color.GRAY
         }
-        color = ColorUtils.setAlphaComponent(base, 31)
     }
 
     override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
