@@ -20,7 +20,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="10dp"
             android:paddingBottom="32dp">
 
             <!-- Saving -->
@@ -137,7 +136,7 @@
                     android:layout_height="wrap_content"
                     android:visibility="gone"
                     app:icon="@drawable/ic_oui_error"
-                    app:iconTint="#DC2626"
+                    app:iconTint="@color/icon_danger"
                     app:showBottomDivider="false"
                     app:showTopDivider="true"
                     app:summary="@string/settings_disconnect_desc"

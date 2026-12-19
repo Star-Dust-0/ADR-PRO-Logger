@@ -14,15 +14,22 @@
         android:textColor="?android:textColorSecondary"
         android:textSize="14sp" />
 
-    <EditText
-        android:id="@+id/et_target_cell"
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/til_target_cell"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:hint="@string/dialog_cell_code_label"
-        android:importantForAutofill="no"
-        android:inputType="textCapCharacters"
-        android:maxLines="1"
-        android:singleLine="true" />
+        android:hint="@string/dialog_cell_code_label">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/et_target_cell"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="textCapCharacters"
+            android:maxLines="1"
+            android:singleLine="true" />
+
+    </com.google.android.material.textfield.TextInputLayout>
 
 </LinearLayout>

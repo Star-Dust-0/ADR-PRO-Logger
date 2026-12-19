@@ -219,9 +219,11 @@ class SettingsActivity : AppCompatActivity() {
                 val clean = dlgBinding.etTargetCell.text?.toString()
                     ?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "B9" }
                 if (com.example.data.util.CsvParserUtil.parseCellReference(clean) == null) {
-                    dlgBinding.etTargetCell.error = getString(R.string.error_invalid_cell_ref)
+                    // The error belongs to the TextInputLayout, so it renders inline without clipping.
+                    dlgBinding.tilTargetCell.error = getString(R.string.error_invalid_cell_ref)
                     return@setOnClickListener
                 }
+                dlgBinding.tilTargetCell.error = null
                 prefs.edit().putString(CsvAggregatorViewModel.KEY_TARGET_CELL, clean).apply()
                 SemToast.makeText(
                     this,

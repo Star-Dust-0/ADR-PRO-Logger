@@ -38,16 +38,6 @@ class AboutActivity : AppCompatActivity() {
             }
         }
 
-        binding.btnAboutCheckUpdates.setOnClickListener {
-            val checker = UpdateChecker.state
-            val flow = UpdateFlow.state
-            if (checker is UpdateChecker.State.Available || flow is UpdateFlow.State.Ready) {
-                UpdateFlow.start(this)
-            } else {
-                UpdateChecker.manualCheck(this)
-            }
-        }
-
         binding.btnAboutGithub.setOnClickListener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.PAGE)))
@@ -70,46 +60,16 @@ class AboutActivity : AppCompatActivity() {
                     checker to flow
                 }.collect { (checker, flow) ->
                     val status: AppInfoLayout.Status = when {
-                        flow is UpdateFlow.State.Downloading -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_downloading, flow.percent)
-                            binding.btnAboutCheckUpdates.isEnabled = false
-                            Status.Loading
-                        }
-                        flow is UpdateFlow.State.Ready -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_install)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.UpdateDownloaded
-                        }
-                        flow is UpdateFlow.State.Failed -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_check)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.Failed(getString(R.string.update_failed))
-                        }
-                        checker is UpdateChecker.State.Checking -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_checking)
-                            binding.btnAboutCheckUpdates.isEnabled = false
-                            Status.Loading
-                        }
-                        checker is UpdateChecker.State.Available -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_download)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.UpdateAvailable
-                        }
-                        checker is UpdateChecker.State.UpToDate -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_check)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.NoUpdate
-                        }
-                        checker is UpdateChecker.State.Failed -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_check)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.Failed(getString(R.string.update_failed))
-                        }
-                        else -> {
-                            binding.btnAboutCheckUpdates.text = getString(R.string.update_check)
-                            binding.btnAboutCheckUpdates.isEnabled = true
-                            Status.Unset
-                        }
+                        // AppInfoLayout draws the update button and the progress state itself;
+                        // the screen must not carry a second update control.
+                        flow is UpdateFlow.State.Downloading -> Status.Loading
+                        flow is UpdateFlow.State.Ready -> Status.UpdateDownloaded
+                        flow is UpdateFlow.State.Failed -> Status.Failed(getString(R.string.update_failed))
+                        checker is UpdateChecker.State.Checking -> Status.Loading
+                        checker is UpdateChecker.State.Available -> Status.UpdateAvailable
+                        checker is UpdateChecker.State.UpToDate -> Status.NoUpdate
+                        checker is UpdateChecker.State.Failed -> Status.Failed(getString(R.string.update_failed))
+                        else -> Status.Unset
                     }
                     binding.appInfoLayout.updateStatus = status
                 }

@@ -3,5 +3,4 @@
     <color name="icon_tint">#EDEDED</color>
     <color name="icon_tint_secondary">#C2C2C2</color>
     <color name="icon_danger">#FF6B6B</color>
-    <color name="history_divider">#33FFFFFF</color>
 </resources>

@@ -26,6 +26,7 @@ import com.example.databinding.DialogCsvPreviewBinding
 import com.example.ui.HistoryBottomSheetFragment
 import com.example.ui.SettingsActivity
 import com.example.ui.adapters.LegacyFileAdapter
+import com.example.ui.adapters.OneUiListDivider
 import com.example.ui.adapters.ProSubFolderAdapter
 import com.example.ui.adapters.SampleRowAdapter
 import com.example.utils.OpenReadOnlyTree
@@ -138,6 +139,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.rvMemoryItems.layoutManager = LinearLayoutManager(this)
         binding.rvProSamples.layoutManager = LinearLayoutManager(this)
+        // One UI list dividers, the same hairline the history sheet uses.
+        binding.rvMemoryItems.addItemDecoration(OneUiListDivider(this))
+        binding.rvProSamples.addItemDecoration(OneUiListDivider(this))
         binding.rvProSamples.adapter = sampleRowAdapter
     }
 
