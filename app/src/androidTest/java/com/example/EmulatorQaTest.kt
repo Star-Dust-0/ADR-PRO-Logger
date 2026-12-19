@@ -42,6 +42,22 @@ class EmulatorQaTest {
         device.takeScreenshot(File(shots, "$name.png"))
     }
 
+    /** UiAutomator only sees what is on screen, so scroll until the text shows up. */
+    private fun scrollToText(text: String, maxSwipes: Int = 6): Boolean {
+        repeat(maxSwipes) {
+            if (device.hasObject(By.textContains(text))) return true
+            device.swipe(
+                device.displayWidth / 2,
+                (device.displayHeight * 0.75f).toInt(),
+                device.displayWidth / 2,
+                (device.displayHeight * 0.3f).toInt(),
+                15,
+            )
+            device.waitForIdle()
+        }
+        return device.hasObject(By.textContains(text))
+    }
+
     private fun clickText(text: String, timeout: Long = 20000): Boolean {
         val obj = device.wait(Until.findObject(By.text(text)), timeout) ?: return false
         obj.click()
@@ -146,9 +162,15 @@ class EmulatorQaTest {
         val closed = device.wait(Until.gone(By.text(ctx.getString(R.string.history_sheet_title))), 10000)
         shot("03-history-loaded")
         assertTrue("the history sheet did not close after selecting a batch", closed)
+        // The results card carries the loaded batch name at the top of the screen.
+        assertTrue(
+            "the results card did not switch to the loaded history entry",
+            device.wait(Until.hasObject(By.textContains("29_07_26")), 20000),
+        )
+        // The sample rows sit below the fold, so they have to be scrolled into view to be seen.
         assertTrue(
             "samples did not come back after loading the history entry",
-            device.wait(Until.hasObject(By.textContains("Sample")), 20000),
+            scrollToText("Sample"),
         )
         device.setOrientationNatural()
         device.waitForIdle()
