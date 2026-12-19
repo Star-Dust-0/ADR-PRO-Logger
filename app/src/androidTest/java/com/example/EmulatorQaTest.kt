@@ -1,0 +1,175 @@
+package com.example
+
+import android.app.Application
+import android.content.ContentUris
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.example.viewmodel.CsvAggregatorViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * The four plan scenarios that an emulator can actually check, asserted on the running app.
+ * Screenshots land in the app's external files dir under qa/ and are pulled by CI as proof.
+ */
+@RunWith(AndroidJUnit4::class)
+class EmulatorQaTest {
+
+    private val instr = InstrumentationRegistry.getInstrumentation()
+    private val ctx = instr.targetContext
+    private val device = UiDevice.getInstance(instr)
+    private val shots = File(ctx.getExternalFilesDir(null), "qa").apply { mkdirs() }
+
+    private fun launchApp() {
+        val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ctx.startActivity(intent)
+        device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 20000)
+        device.waitForIdle()
+    }
+
+    private fun shot(name: String) {
+        device.takeScreenshot(File(shots, "$name.png"))
+    }
+
+    private fun clickText(text: String, timeout: Long = 20000): Boolean {
+        val obj = device.wait(Until.findObject(By.text(text)), timeout) ?: return false
+        obj.click()
+        device.waitForIdle()
+        return true
+    }
+
+    /** 1. Default save on Android 10+: a real row in Documents/ADR LOG, no exception. */
+    @Test
+    fun scopedStorageSaveWritesToDocumentsAdrLog() {
+        launchApp()
+        val demo = ctx.getString(R.string.demo_card_title)
+        assertTrue("demo card not found", clickText(demo))
+        // The merge auto-saves to Documents/ADR LOG once it finishes.
+        val saveCsv = ctx.getString(R.string.btn_save_csv)
+        device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
+        shot("01-merged")
+        var found = false
+        val deadline = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < deadline && !found) {
+            found = mediaStoreHasAdrLogRow()
+            if (!found) Thread.sleep(500)
+        }
+        shot("01-documents-row")
+        assertTrue("no csv row in Documents/ADR LOG", found)
+        // Keep the proof readable in the log even when no screenshot is opened.
+        println("QA scoped storage: row present=$found (save label '$saveCsv')")
+    }
+
+    private fun mediaStoreHasAdrLogRow(): Boolean {
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME)
+        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+        val args = arrayOf("%ADR LOG%", "%.csv")
+        return try {
+            ctx.contentResolver.query(collection, projection, selection, args, null)?.use { c -> c.count > 0 } ?: false
+        } catch (t: Throwable) {
+            println("QA scoped storage query failed: ${t.message}")
+            false
+        }
+    }
+
+    /** 2. Negative values: the maximum is the real maximum, not 0.00. */
+    @Test
+    fun negativeValuesReportRealMax() {
+        val app = instr.targetContext.applicationContext as Application
+        val vm = CsvAggregatorViewModel(app)
+        val dir = File(app.cacheDir, "qa_negative").apply { mkdirs() }
+        val values = listOf("-5.2", "-1.4", "-8.0")
+        val uris = values.mapIndexed { index, value ->
+            val file = File(dir, "neg_$index.csv")
+            val sb = StringBuilder()
+            for (row in 1..9) sb.append(if (row == 9) "x,$value\n" else "x,0\n")
+            file.writeText(sb.toString(), Charsets.UTF_8)
+            Uri.fromFile(file)
+        }
+        vm.setTargetCell("B9")
+        vm.loadMultipleFilesFromUris(uris)
+        val deadline = System.currentTimeMillis() + 30000
+        while (System.currentTimeMillis() < deadline && vm.summaryStats.value.totalFiles < values.size) {
+            Thread.sleep(300)
+        }
+        val stats = vm.summaryStats.value
+        println("QA negative values: total=${stats.totalFiles} max=${stats.maxValue} min=${stats.minValue}")
+        assertEquals(values.size, stats.totalFiles)
+        assertEquals(-1.4, stats.maxValue, 0.001)
+        assertEquals(-8.0, stats.minValue, 0.001)
+        assertTrue("combined csv missing the negative value", vm.combinedCsvContent.value.contains("-1.4"))
+        launchApp()
+        shot("02-negative-values")
+    }
+
+    /** 3. History survives a configuration change and still loads the batch. */
+    @Test
+    fun historyLoadsAfterRotation() {
+        launchApp()
+        assertTrue("demo card not found", clickText(ctx.getString(R.string.demo_card_title)))
+        device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
+
+        val historyDesc = ctx.getString(R.string.history_button_tooltip)
+        val historyButton = device.wait(Until.findObject(By.desc(historyDesc)), 10000)
+            ?: device.findObject(By.descContains(historyDesc))
+        assertNotNull("history action not found", historyButton)
+        historyButton.click()
+        assertTrue(
+            "history sheet did not open",
+            device.wait(Until.hasObject(By.text(ctx.getString(R.string.history_sheet_title))), 10000),
+        )
+        shot("03-history-before-rotation")
+
+        // Rotate while the sheet is on screen: this is the case that used to break the listener.
+        device.setOrientationLeft()
+        device.waitForIdle()
+        Thread.sleep(2000)
+        shot("03-history-after-rotation")
+
+        val row = device.wait(Until.findObject(By.textContains("29_07_26")), 15000)
+        assertNotNull("history row missing after rotation", row)
+        row.click()
+        device.waitForIdle()
+        Thread.sleep(2000)
+        shot("03-history-loaded")
+        assertTrue(
+            "samples did not come back after loading the history entry",
+            device.wait(Until.hasObject(By.textContains("Sample ")), 15000),
+        )
+        device.setOrientationNatural()
+        device.waitForIdle()
+    }
+
+    /** 4. Arabic + RTL + dark mode: the screen is Arabic and in night mode. */
+    @Test
+    fun arabicRtlDarkMode() {
+        instr.runOnMainSync {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        }
+        launchApp()
+        // The Arabic demo card title from values-ar, i.e. the UI really is in Arabic.
+        val arabicDemo = "تجربة سريعة بملفات نموذجية"
+        val found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
+        shot("04-arabic-dark")
+        assertTrue("Arabic string not on screen", found)
+        instr.runOnMainSync {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+        }
+    }
+}

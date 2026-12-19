@@ -1,0 +1,93 @@
+name: Emulator QA
+
+# Runs the four plan scenarios an emulator can check, on a real Android 35 image, and keeps the
+# screenshots as proof. Raw sdkmanager/avdmanager/emulator/adb only: no third-party actions.
+
+on:
+  push:
+    branches: [ "release/2.2.0-plan" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install the SDK packages the emulator needs
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+
+      - name: Create the AVD where the emulator will look for it
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_EMULATOR_HOME=$RUNNER_TEMP/.android" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "no" | avdmanager create avd -n qa-api35 \
+            -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
+
+      - name: Assert the AVD exists, then boot it
+        run: |
+          echo "AVD home: $ANDROID_AVD_HOME"
+          ls -la "$ANDROID_AVD_HOME"
+          emulator -list-avds
+          if ! emulator -list-avds | grep -qx qa-api35; then
+            echo "::error::AVD qa-api35 is not in emulator -list-avds; see the listing above"
+            exit 1
+          fi
+          nohup emulator -avd qa-api35 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' \
+            || { echo "::error::emulator did not finish booting"; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm dismiss-keyguard || true
+
+      - name: Build the app and the test APK
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          keytool -genkey -keystore debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug" > /dev/null 2>&1
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
+
+      - name: Run the four scenarios
+        run: |
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          set -o pipefail
+          adb shell am instrument -w -r -e class com.example.EmulatorQaTest \
+            com.ELE.ADR.Merger.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrument.log"
+          grep -q "OK (" "$RUNNER_TEMP/instrument.log"
+
+      - name: Pull the screenshots
+        if: always()
+        run: |
+          mkdir -p qa-shots
+          adb pull /sdcard/Android/data/com.ELE.ADR.Merger/files/qa qa-shots || true
+          ls -la qa-shots || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-qa-screenshots
+          path: qa-shots
+          retention-days: 14
