@@ -11,16 +11,29 @@ import java.io.File
 import java.io.BufferedReader
 import java.math.BigInteger
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.regex.Pattern
 
 object CsvParserUtil {
 
+    // Compiled once: these used to be built on every comparison / every cell lookup.
+    private val CELL_REF_PATTERN: Pattern = Pattern.compile("^([A-Z]+)([0-9]+)$")
+    private val NATURAL_SORT_PATTERN: Pattern = Pattern.compile("(\\d+)|(\\D+)")
+
+    /** Folder and daily-file names carry their date; parsed with java.time, which needs no per-call formatter. */
+    private val FOLDER_DATE_FORMATS: List<DateTimeFormatter> = listOf(
+        "dd_MM_yy", "dd_MM_yyyy", "dd-MM-yy", "dd-MM-yyyy", "dd.MM.yy", "dd.MM.yyyy",
+        "yyyy_MM_dd", "yyyy-MM-dd", "yy_MM_dd", "yy-MM-dd",
+    ).map { DateTimeFormatter.ofPattern(it, Locale.US) }
+
     /** "B9" -> (row 8, col 1); null when the code is not a valid cell reference. */
     fun parseCellReference(cellRef: String): Pair<Int, Int>? {
         val clean = cellRef.trim().uppercase(Locale.ROOT)
-        val matcher = Pattern.compile("^([A-Z]+)([0-9]+)$").matcher(clean)
+        val matcher = CELL_REF_PATTERN.matcher(clean)
         if (!matcher.matches()) return null
         val colStr = matcher.group(1) ?: return null
         val rowStr = matcher.group(2) ?: return null
@@ -165,16 +178,19 @@ object CsvParserUtil {
 
     /** Reads raw text and parsed preview rows from a local cached CSV file. */
     fun readCsvPreview(file: File, maxRows: Int = 50): Pair<String, List<List<String>>> {
-        val raw = file.readText(Charsets.UTF_8)
+        // One pass over the file: the text and the preview rows come out of the same read.
+        val raw = StringBuilder()
         val rows = ArrayList<List<String>>()
         file.bufferedReader(Charsets.UTF_8).use { reader ->
             var record = readCsvRecord(reader)
-            while (record != null && rows.size < maxRows) {
-                if (record.isNotBlank()) rows.add(parseCsvRecord(record))
+            while (record != null) {
+                if (raw.isNotEmpty()) raw.append('\n')
+                raw.append(record)
+                if (rows.size < maxRows && record.isNotBlank()) rows.add(parseCsvRecord(record))
                 record = readCsvRecord(reader)
             }
         }
-        return raw to rows
+        return raw.toString() to rows
     }
 
     /** Extracts the target cell from a local file (usually a cache copy of a machine file). */
@@ -196,6 +212,7 @@ object CsvParserUtil {
                     if (preview.size < 20) preview.add(cells)
                     if (rowIndex == targetRow && targetCol < cells.size) cellValue = cells[targetCol]
                     rowIndex++
+                    if (rowIndex > targetRow && preview.size >= 20) break
                     record = readCsvRecord(reader)
                 }
                 val letters = targetCell.filter { it.isLetter() }
@@ -250,16 +267,10 @@ object CsvParserUtil {
 
     fun parseDateFromFolderName(name: String): Date? {
         val clean = name.trim()
-        val patterns = listOf(
-            "dd_MM_yy", "dd_MM_yyyy", "dd-MM-yy", "dd-MM-yyyy", "dd.MM.yy", "dd.MM.yyyy",
-            "yyyy_MM_dd", "yyyy-MM-dd", "yy_MM_dd", "yy-MM-dd",
-        )
-        for (p in patterns) {
+        for (formatter in FOLDER_DATE_FORMATS) {
             try {
-                val sdf = SimpleDateFormat(p, Locale.US)
-                sdf.isLenient = false
-                val parsed = sdf.parse(clean)
-                if (parsed != null) return parsed
+                val day = LocalDate.parse(clean, formatter)
+                return Date.from(day.atStartOfDay(ZoneId.systemDefault()).toInstant())
             } catch (_: Exception) {
             }
         }
@@ -300,9 +311,8 @@ object CsvParserUtil {
     }
 
     fun naturalSortComparator(): Comparator<String> = Comparator { s1, s2 ->
-        val p = Pattern.compile("(\\d+)|(\\D+)")
-        val m1 = p.matcher(s1)
-        val m2 = p.matcher(s2)
+        val m1 = NATURAL_SORT_PATTERN.matcher(s1)
+        val m2 = NATURAL_SORT_PATTERN.matcher(s2)
         while (m1.find() && m2.find()) {
             val g1 = m1.group()
             val g2 = m2.group()
