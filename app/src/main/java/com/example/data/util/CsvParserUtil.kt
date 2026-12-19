@@ -353,7 +353,7 @@ object CsvParserUtil {
         val generated = ArrayList<File>()
         val sampleValues = listOf(28.45, 29.8, 31.1, 27.95, 30.5, 32.15, 28.9, 29.3, 30.8, 31.75)
         for (i in 1..10) {
-            val fileName = "Sample_" + String.format("%02d", i) + ".csv"
+            val fileName = "Sample_" + String.format(Locale.US, "%02d", i) + ".csv"
             val file = File(demoDir, fileName)
             val b9 = sampleValues[(i - 1) % sampleValues.size]
             val csv = StringBuilder()
@@ -366,7 +366,7 @@ object CsvParserUtil {
             csv.append("Operator,Eng. Lab Tech\n")
             csv.append("Parameter,Value,Unit\n")
             csv.append("Peak Compressive Load,$b9,kN\n")
-            csv.append("Compressive Strength," + String.format("%.2f", b9 / 22.5) + ",MPa\n")
+            csv.append("Compressive Strength," + String.format(Locale.US, "%.2f", b9 / 22.5) + ",MPa\n")
             csv.append("Failure Mode,Normal Columnar\n")
             csv.append("Test Status,PASSED\n")
             file.writeText(csv.toString(), Charsets.UTF_8)

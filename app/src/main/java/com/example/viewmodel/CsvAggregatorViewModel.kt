@@ -690,10 +690,21 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         val dir = DocumentFile.fromTreeUri(context, treeUri)
         if (dir == null || !dir.exists() || !dir.canWrite()) false else {
             dir.findFile(fileName)?.delete()
-            val file = dir.createFile("text/csv", fileName)
-            if (file == null) false else {
-                context.contentResolver.openOutputStream(file.uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
-                true
+            // The provider appends the extension itself from the MIME type, so pass the stem only:
+            // otherwise a provider that honours the display name produces Merge_x.csv.csv.
+            val baseName = if (fileName.endsWith(".csv", true)) fileName.dropLast(4) else fileName
+            val file = dir.createFile("text/csv", baseName)
+            if (file == null) {
+                false
+            } else {
+                // A null stream used to be swallowed by ?.use { } and still reported a save.
+                val stream = context.contentResolver.openOutputStream(file.uri)
+                if (stream == null) {
+                    false
+                } else {
+                    stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                    true
+                }
             }
         }
     } catch (_: Throwable) {
@@ -766,7 +777,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             val folder = DocumentFile.fromTreeUri(context, treeUri)
             if (folder == null || !folder.isDirectory) {
                 _isProcessing.value = false
-                _toastMessage.value = "Selected folder is unreadable"
+                _toastMessage.value = context.getString(R.string.error_folder_unreadable)
                 return@launch
             }
             _folderName.value = folder.name ?: "Samples_Folder"
@@ -775,7 +786,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _isProcessing.value = false
                 _extractedItems.value = emptyList()
                 _combinedCsvContent.value = ""
-                _toastMessage.value = "No CSV files found in the selected folder"
+                _toastMessage.value = context.getString(R.string.error_no_csv_in_folder)
                 return@launch
             }
             val sorted = children.sortedWith { f1, f2 ->
@@ -813,13 +824,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             currentLoadedUris = files.map { it.name to Uri.fromFile(it) }
                 .sortedWith { a, b -> CsvParserUtil.naturalSortComparator().compare(a.first, b.first) }
             processLoadedUris()
-            _toastMessage.value = "Generated demo folder 29_07_26 with 10 samples"
+            _toastMessage.value = context.getString(R.string.toast_demo_folder_generated, "29_07_26")
         }
     }
 
     fun combineCurrentBatch() {
         if (currentLoadedUris.isEmpty()) {
-            _toastMessage.value = "Please select a folder containing CSV files first"
+            _toastMessage.value = getApplication<Application>().getString(R.string.error_select_folder_first)
         } else {
             processLoadedUris()
         }
@@ -833,14 +844,14 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             val target = _targetCell.value
             val total = currentLoadedUris.size
             val items = ArrayList<CsvSampleItem>()
-            var maxVal = Double.MIN_VALUE
-            var minVal = Double.MAX_VALUE
+            var maxVal = Double.NEGATIVE_INFINITY
+            var minVal = Double.POSITIVE_INFINITY
             var validCount = 0
             var numericSum = 0.0
             for ((index, pair) in currentLoadedUris.withIndex()) {
                 if (cancelBatch) break
                 val item = readOneSample(context, pair.first, pair.second, target)
-                items.add(item)
+                items.add(item.copy(id = "$index:${pair.second}"))
                 val num = item.numericValue
                 if (item.status == ExtractionStatus.SUCCESS && num != null) {
                     numericSum += num
@@ -996,7 +1007,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         _folderName.value = history.folderName
         _targetCell.value = history.targetCell
         _combinedCsvContent.value = history.csvOutputText
-        _toastMessage.value = "Loaded history for ${history.folderName}"
+        _toastMessage.value = getApplication<Application>().getString(R.string.toast_history_loaded, history.folderName)
     }
 
     fun deleteHistoryItem(id: Long) {

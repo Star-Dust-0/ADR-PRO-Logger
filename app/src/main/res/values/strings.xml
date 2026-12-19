@@ -165,4 +165,10 @@
     <string name="settings_pro_folder">ADR LOGER PRO · TESTS folder</string>
     <string name="settings_legacy_folder">ADR LOGER · TESTS folder</string>
     <string name="about_app_desc">Supports ADR LOGER PRO (merge sample CSVs) and legacy ADR LOGER (direct daily CSV export).</string>
+    <string name="error_folder_unreadable">Selected folder is unreadable</string>
+    <string name="error_no_csv_in_folder">No CSV files found in the selected folder</string>
+    <string name="toast_demo_folder_generated">Generated demo folder %1$s with 10 samples</string>
+    <string name="error_select_folder_first">Please select a folder containing CSV files first</string>
+    <string name="toast_history_loaded">Loaded history for %1$s</string>
+    <string name="error_invalid_cell_ref">Enter a valid Excel cell reference, e.g. B9</string>
 </resources>

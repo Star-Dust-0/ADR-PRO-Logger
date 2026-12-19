@@ -200,7 +200,7 @@ class SettingsActivity : AppCompatActivity() {
                 val clean = dlgBinding.etTargetCell.text?.toString()
                     ?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "B9" }
                 if (com.example.data.util.CsvParserUtil.parseCellReference(clean) == null) {
-                    dlgBinding.etTargetCell.error = "Enter a valid Excel cell reference, e.g. B9"
+                    dlgBinding.etTargetCell.error = getString(R.string.error_invalid_cell_ref)
                     return@setOnClickListener
                 }
                 prefs.edit().putString(CsvAggregatorViewModel.KEY_TARGET_CELL, clean).apply()
