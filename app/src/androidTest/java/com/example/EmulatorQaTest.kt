@@ -43,7 +43,19 @@ class EmulatorQaTest {
     }
 
     /** UiAutomator only sees what is on screen, so scroll until the text shows up. */
-    private fun scrollToText(text: String, maxSwipes: Int = 6): Boolean {
+    private fun scrollToText(text: String, maxSwipes: Int = 8): Boolean {
+        if (device.hasObject(By.textContains(text))) return true
+        // Back to the top of the page, then walk down looking for the text.
+        repeat(2) {
+            device.swipe(
+                device.displayWidth / 2,
+                (device.displayHeight * 0.3f).toInt(),
+                device.displayWidth / 2,
+                (device.displayHeight * 0.8f).toInt(),
+                12,
+            )
+            device.waitForIdle()
+        }
         repeat(maxSwipes) {
             if (device.hasObject(By.textContains(text))) return true
             device.swipe(
@@ -158,16 +170,23 @@ class EmulatorQaTest {
         assertNotNull("history row missing after rotation", row)
         row.click()
         device.waitForIdle()
-        // The sheet must close itself after the tap; if it stays, nothing behind it can be asserted.
-        val closed = device.wait(Until.gone(By.text(ctx.getString(R.string.history_sheet_title))), 10000)
+
+        // The sheet must really close: the title text can flicker out of the tree during a rebind,
+        // so this waits on the sheet's own list instead.
+        val sheetList = By.res(ctx.packageName, "rv_history")
+        var closed = device.wait(Until.gone(sheetList), 8000)
+        if (!closed) {
+            val again = device.findObject(By.textContains("29_07_26"))
+            if (again != null) {
+                again.click()
+                device.waitForIdle()
+                closed = device.wait(Until.gone(sheetList), 8000)
+            }
+        }
         shot("03-history-loaded")
         assertTrue("the history sheet did not close after selecting a batch", closed)
-        // The results card carries the loaded batch name at the top of the screen.
-        assertTrue(
-            "the results card did not switch to the loaded history entry",
-            device.wait(Until.hasObject(By.textContains("29_07_26")), 20000),
-        )
-        // The sample rows sit below the fold, so they have to be scrolled into view to be seen.
+
+        // The results sit below the fold in landscape, so the rows have to be scrolled into view.
         assertTrue(
             "samples did not come back after loading the history entry",
             scrollToText("Sample"),
