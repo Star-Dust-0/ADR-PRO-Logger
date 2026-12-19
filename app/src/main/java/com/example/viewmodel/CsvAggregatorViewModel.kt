@@ -3,13 +3,16 @@ package com.example.viewmodel
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
@@ -744,24 +747,67 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         false
     }
 
+    /**
+     * Default save location: Documents/ADR LOG.
+     *
+     * From Android 10 on, a raw File write to public Documents fails with EACCES because of Scoped
+     * Storage, so the file goes through MediaStore there and only falls back to java.io below 29.
+     */
     private fun saveToPublicAdrLog(fileName: String, content: String): Boolean {
-        return try {
-            val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-            val dir = File(docsDir, "ADR LOG")
-            if (!dir.exists()) dir.mkdirs()
-            File(dir, fileName).writeText(content, Charsets.UTF_8)
-            true
-        } catch (_: Exception) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveToPublicAdrLogViaMediaStore(fileName, content)
+        } else {
+            saveToPublicAdrLogViaFile(Environment.DIRECTORY_DOCUMENTS, fileName, content) ||
+                saveToPublicAdrLogViaFile(Environment.DIRECTORY_DOWNLOADS, fileName, content)
+        }
+    }
+
+    private fun saveToPublicAdrLogViaMediaStore(fileName: String, content: String): Boolean = try {
+        val resolver = getApplication<Application>().contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/ADR LOG")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = resolver.insert(collection, values)
+        if (uri == null) {
+            false
+        } else {
             try {
-                val downDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                val dir = File(downDir, "ADR LOG")
-                if (!dir.exists()) dir.mkdirs()
-                File(dir, fileName).writeText(content, Charsets.UTF_8)
-                true
-            } catch (_: Exception) {
+                val stream = resolver.openOutputStream(uri)
+                if (stream == null) {
+                    resolver.delete(uri, null, null)
+                    false
+                } else {
+                    stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                    val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    resolver.update(uri, done, null, null)
+                    true
+                }
+            } catch (_: Throwable) {
+                // Never leave a half-written pending row behind.
+                resolver.delete(uri, null, null)
                 false
             }
         }
+    } catch (_: Throwable) {
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveToPublicAdrLogViaFile(
+        publicDir: String,
+        fileName: String,
+        content: String,
+    ): Boolean = try {
+        val dir = File(Environment.getExternalStoragePublicDirectory(publicDir), "ADR LOG")
+        if (!dir.exists()) dir.mkdirs()
+        File(dir, fileName).writeText(content, Charsets.UTF_8)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     suspend fun saveCombinedCsvToSaveLocation(context: Context): Boolean = withContext(Dispatchers.IO) {

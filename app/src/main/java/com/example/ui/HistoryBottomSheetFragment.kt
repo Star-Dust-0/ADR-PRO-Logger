@@ -16,8 +16,10 @@ import com.example.databinding.SheetHistoryOneuiBinding
 import com.example.viewmodel.CsvAggregatorViewModel
 import dev.oneuiproject.oneui.app.SemBottomSheetDialogFragment
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -31,7 +33,12 @@ class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_h
     // No Listener field: the sheet talks to the shared ViewModel, so a recreated sheet (rotation,
     // process death) still loads and deletes instead of silently doing nothing.
     private val viewModel: CsvAggregatorViewModel by activityViewModels()
-    private val fmt = SimpleDateFormat("yyyy/MM/dd - HH:mm", Locale.US)
+    /** Locale-aware date and time, formatted with java.time (minSdk 26). */
+    private fun formatTimestamp(millis: Long): String =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(Locale.getDefault())
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochMilli(millis))
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -52,7 +59,7 @@ class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_h
             row.rowTitle.text = item.folderName
             row.rowSummary.text = getString(
                 R.string.history_item_samples_cell,
-                fmt.format(Date(item.processedTimestamp)),
+                formatTimestamp(item.processedTimestamp),
                 item.sampleCount,
                 item.targetCell,
             )
