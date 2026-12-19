@@ -70,6 +70,10 @@ jobs:
             exit 1
           fi
           ls -l /dev/kvm || echo "no /dev/kvm"
+          # The runner user is not in the kvm group, and x86_64 emulation needs hardware
+          # acceleration. Group membership needs a new login session, so open the device up.
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || true
           nohup emulator -avd qa-api35 -no-window -no-audio -no-boot-anim -no-metrics \
             -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/emulator.log" 2>&1 &
           if ! timeout 180 adb wait-for-device; then
