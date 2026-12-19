@@ -34,7 +34,6 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenLayout|screenSize"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -45,12 +44,10 @@
 
         <activity
             android:name=".ui.SettingsActivity"
-            android:configChanges="orientation|screenLayout|screenSize"
             android:exported="false" />
 
         <activity
             android:name=".ui.AboutActivity"
-            android:configChanges="orientation|screenLayout|screenSize"
             android:exported="false" />
     </application>
 </manifest>
