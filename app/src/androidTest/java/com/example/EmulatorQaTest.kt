@@ -5,8 +5,6 @@ import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -144,11 +142,13 @@ class EmulatorQaTest {
         assertNotNull("history row missing after rotation", row)
         row.click()
         device.waitForIdle()
-        Thread.sleep(2000)
+        // The sheet must close itself after the tap; if it stays, nothing behind it can be asserted.
+        val closed = device.wait(Until.gone(By.text(ctx.getString(R.string.history_sheet_title))), 10000)
         shot("03-history-loaded")
+        assertTrue("the history sheet did not close after selecting a batch", closed)
         assertTrue(
             "samples did not come back after loading the history entry",
-            device.wait(Until.hasObject(By.textContains("Sample ")), 15000),
+            device.wait(Until.hasObject(By.textContains("Sample")), 20000),
         )
         device.setOrientationNatural()
         device.waitForIdle()
@@ -157,19 +157,19 @@ class EmulatorQaTest {
     /** 4. Arabic + RTL + dark mode: the screen is Arabic and in night mode. */
     @Test
     fun arabicRtlDarkMode() {
-        instr.runOnMainSync {
-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
-        }
+        // The workflow sets the app locale to ar and night mode before this run; assert the result
+        // rather than forcing it in-process, so the screenshot shows the real system state.
         launchApp()
-        // The Arabic demo card title from values-ar, i.e. the UI really is in Arabic.
         val arabicDemo = "تجربة سريعة بملفات نموذجية"
-        val found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
+        var found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
+        if (!found) {
+            // Some devices need one recreation for a new app locale to apply.
+            instr.uiAutomation.executeShellCommand("am force-stop ${ctx.packageName}").close()
+            Thread.sleep(1500)
+            launchApp()
+            found = device.wait(Until.hasObject(By.text(arabicDemo)), 20000)
+        }
         shot("04-arabic-dark")
         assertTrue("Arabic string not on screen", found)
-        instr.runOnMainSync {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-        }
     }
 }

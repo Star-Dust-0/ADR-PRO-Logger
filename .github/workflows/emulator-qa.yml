@@ -103,6 +103,11 @@ jobs:
             -validity 10000 -dname "CN=Android Debug" > /dev/null 2>&1
           gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
 
+      - name: Put the device in Arabic and dark mode
+        run: |
+          adb shell cmd uimode night yes || true
+          adb shell cmd locale set-app-locales com.ELE.ADR.Merger --locales ar-EG || true
+
       - name: Run the four scenarios
         run: |
           adb install -r app/build/outputs/apk/debug/app-debug.apk
