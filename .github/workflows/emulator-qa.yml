@@ -69,11 +69,21 @@ jobs:
             echo "::error::AVD qa-api35 is not in emulator -list-avds; see the listing above"
             exit 1
           fi
-          nohup emulator -avd qa-api35 -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          adb wait-for-device
-          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' \
-            || { echo "::error::emulator did not finish booting"; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          ls -l /dev/kvm || echo "no /dev/kvm"
+          nohup emulator -avd qa-api35 -no-window -no-audio -no-boot-anim -no-metrics \
+            -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          if ! timeout 180 adb wait-for-device; then
+            echo "::error::the emulator never appeared in adb"
+            adb devices || true
+            tail -100 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          if ! timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done'; then
+            echo "::error::the emulator did not finish booting"
+            adb devices || true
+            tail -100 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
