@@ -28,13 +28,8 @@ import java.util.Locale
  */
 class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_history_oneui) {
 
-    interface Listener {
-        fun onHistorySelected(batch: BatchHistoryEntity)
-        fun onHistoryDeleted(id: Long)
-    }
-
-    var listener: Listener? = null
-
+    // No Listener field: the sheet talks to the shared ViewModel, so a recreated sheet (rotation,
+    // process death) still loads and deletes instead of silently doing nothing.
     private val viewModel: CsvAggregatorViewModel by activityViewModels()
     private val fmt = SimpleDateFormat("yyyy/MM/dd - HH:mm", Locale.US)
 
@@ -61,13 +56,19 @@ class HistoryBottomSheetFragment : SemBottomSheetDialogFragment(R.layout.sheet_h
                 item.sampleCount,
                 item.targetCell,
             )
-            row.root.setOnClickListener { listener?.onHistorySelected(item) }
-            row.rowDelete.setOnClickListener { listener?.onHistoryDeleted(item.id) }
+            row.root.setOnClickListener { onHistorySelected(item) }
+            row.rowDelete.setOnClickListener { viewModel.deleteHistoryItem(item.id) }
             binding.historyList.addView(row.root)
             if (index != list.lastIndex) {
                 binding.historyList.addView(buildDivider())
             }
         }
+    }
+
+    private fun onHistorySelected(batch: BatchHistoryEntity) {
+        viewModel.setLoggerMode(com.example.data.model.LoggerMode.PRO)
+        viewModel.loadHistoryBatch(batch)
+        dismiss()
     }
 
     /** One UI list divider: one hairline, inset to the row text. */

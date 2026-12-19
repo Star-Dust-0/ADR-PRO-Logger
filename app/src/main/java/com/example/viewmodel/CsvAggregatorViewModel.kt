@@ -27,6 +27,7 @@ import com.example.data.model.MachineStatus
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import com.example.data.util.CsvParserUtil
+import com.example.utils.StoragePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -138,6 +139,9 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    /** Legacy export text waiting for the SAF picker; kept here so a recreated activity still has it. */
+    var pendingLegacyExportContent: String? = null
 
     private var currentLoadedUris: List<Pair<String, Uri>> = emptyList()
     @Volatile private var cancelBatch = false
@@ -597,12 +601,6 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         false
     }
 
-    private fun isSameVolumeAsMachine(uri: Uri): Boolean {
-        val a = volumeIdOf(uri) ?: return false
-        val machines = listOfNotNull(_rootTestUriString.value, _legacyRootUriString.value)
-        return machines.any { volumeIdOf(Uri.parse(it)) == a }
-    }
-
     private fun isOnAnyMachine(uri: Uri): Boolean {
         val machines = listOfNotNull(_rootTestUriString.value, _legacyRootUriString.value)
         return machines.any { saved ->
@@ -652,7 +650,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
 
     fun setSaveLocation(uri: Uri) {
         val context = getApplication<Application>()
-        if (isSameVolumeAsMachine(uri)) {
+        if (StoragePrefs.isSameVolumeAsMachine(context, uri)) {
             _toastMessage.value = context.getString(R.string.toast_save_location_machine)
             return
         }
@@ -1007,7 +1005,46 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         _folderName.value = history.folderName
         _targetCell.value = history.targetCell
         _combinedCsvContent.value = history.csvOutputText
+        // The batch behind the screen is the saved one now: drop the live file list so a later
+        // cell change cannot re-merge files that are no longer on screen.
+        currentLoadedUris = emptyList()
+        val items = itemsFromSavedBatch(history)
+        _extractedItems.value = items
+        val success = items.count { it.status == ExtractionStatus.SUCCESS }
+        _summaryStats.value = BatchSummaryStats(
+            totalFiles = history.sampleCount,
+            successCount = success,
+            errorCount = (history.sampleCount - success).coerceAtLeast(0),
+            averageValue = history.summaryAverage,
+            maxValue = history.summaryMax,
+            minValue = history.summaryMin,
+            totalSum = history.summaryAverage * success,
+        )
         _toastMessage.value = getApplication<Application>().getString(R.string.toast_history_loaded, history.folderName)
+    }
+
+    /** Rebuilds the sample rows of a saved batch from its stored values, so the list matches the history entry. */
+    private fun itemsFromSavedBatch(history: BatchHistoryEntity): List<CsvSampleItem> {
+        val values = ArrayList<String>()
+        try {
+            val arr = org.json.JSONArray(history.extractedValuesJson)
+            for (i in 0 until arr.length()) values.add(arr.optString(i, ""))
+        } catch (_: Throwable) {
+            // Very old rows: fall back to the single-column CSV text, one value per line.
+            history.csvOutputText.lineSequence().filter { it.isNotBlank() }.forEach { values.add(it.trim()) }
+        }
+        return values.mapIndexed { index, value ->
+            val ok = value.isNotBlank() && value != "-"
+            CsvSampleItem(
+                id = "history:$index",
+                fileName = "Sample ${index + 1}",
+                uriString = "",
+                extractedValue = if (ok) value else "-",
+                numericValue = if (ok) value.replace(",", ".").toDoubleOrNull() else null,
+                targetCell = history.targetCell,
+                status = if (ok) ExtractionStatus.SUCCESS else ExtractionStatus.EMPTY_CELL,
+            )
+        }
     }
 
     fun deleteHistoryItem(id: Long) {

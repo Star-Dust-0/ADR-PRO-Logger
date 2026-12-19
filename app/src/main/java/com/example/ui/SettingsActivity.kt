@@ -18,6 +18,7 @@ import com.example.data.model.OutputFormat
 import com.example.databinding.ActivitySettingsBinding
 import com.example.databinding.DialogTargetCellBinding
 import com.example.utils.OpenReadOnlyTree
+import com.example.utils.StoragePrefs
 import com.example.utils.UpdateChecker
 import com.example.utils.UpdateFlow
 import com.example.viewmodel.CsvAggregatorViewModel
@@ -33,6 +34,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private val saveLocationLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
+            // The machine's USB drive is read-only for this app, so it can never be a save location.
+            if (StoragePrefs.isSameVolumeAsMachine(this, uri)) {
+                SemToast.makeText(this, getString(R.string.save_location_same_volume_error), Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
             try {
                 contentResolver.takePersistableUriPermission(
                     uri,

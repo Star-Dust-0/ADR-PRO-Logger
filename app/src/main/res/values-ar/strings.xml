@@ -171,4 +171,5 @@
     <string name="error_select_folder_first">اختار مجلد فيه ملفات CSV الأول</string>
     <string name="toast_history_loaded">اتحمّل سجل %1$s</string>
     <string name="error_invalid_cell_ref">اكتب مرجع خلية صحيح، مثل B9</string>
+    <string name="save_location_same_volume_error">ده درايف الماكينة. اختر مجلد على الموبايل بدلًا منه.</string>
 </resources>

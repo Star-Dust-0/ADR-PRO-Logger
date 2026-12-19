@@ -48,7 +48,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var legacyFileAdapter: LegacyFileAdapter
     private lateinit var sampleRowAdapter: SampleRowAdapter
 
-    private var pendingLegacyExportContent: String? = null
     private var ignoreTabCallback = false
 
     private val pickMachineTestsLauncher = registerForActivityResult(OpenReadOnlyTree()) { uri: Uri? ->
@@ -74,8 +73,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val createLegacyCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        val content = pendingLegacyExportContent
-        pendingLegacyExportContent = null
+        val content = viewModel.pendingLegacyExportContent
+        viewModel.pendingLegacyExportContent = null
         if (uri != null && content != null) {
             viewModel.writeTextToUri(this, uri, content)
         }
@@ -196,7 +195,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun exportLegacy(file: LegacyCsvFile) {
         viewModel.exportLegacyFile(this, file) { fileName, content ->
-            pendingLegacyExportContent = content
+            viewModel.pendingLegacyExportContent = content
             createLegacyCsvLauncher.launch(fileName)
         }
     }
@@ -204,6 +203,18 @@ class MainActivity : AppCompatActivity() {
     private fun observeState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // The history sheet switches the mode in the ViewModel; keep the tabs in step.
+                launch {
+                    viewModel.loggerMode.collect { mode ->
+                        val want = if (mode == LoggerMode.PRO) 0 else 1
+                        if (binding.modeTabs.selectedTabPosition != want) {
+                            ignoreTabCallback = true
+                            binding.modeTabs.getTabAt(want)?.select()
+                            ignoreTabCallback = false
+                        }
+                    }
+                }
+
                 // Observe toast messages
                 launch {
                     viewModel.toastMessage.collect { msg ->
@@ -436,22 +447,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistorySheet() {
-        val sheet = HistoryBottomSheetFragment()
-        sheet.listener = object : HistoryBottomSheetFragment.Listener {
-            override fun onHistorySelected(batch: com.example.data.db.BatchHistoryEntity) {
-                viewModel.setLoggerMode(LoggerMode.PRO)
-                ignoreTabCallback = true
-                binding.modeTabs.getTabAt(0)?.select()
-                ignoreTabCallback = false
-                viewModel.loadHistoryBatch(batch)
-                sheet.dismiss()
-            }
-
-            override fun onHistoryDeleted(id: Long) {
-                viewModel.deleteHistoryItem(id)
-            }
-        }
-        sheet.show(supportFragmentManager, "history")
+        HistoryBottomSheetFragment().show(supportFragmentManager, "history")
     }
 
     private fun showDisconnectDialog() {
