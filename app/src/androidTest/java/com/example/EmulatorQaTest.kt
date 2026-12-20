@@ -89,12 +89,19 @@ class EmulatorQaTest {
         return true
     }
 
+    /** Resource ids do not change with the language, so the tests hold in Arabic too. */
+    private fun clickRes(id: String, timeout: Long = 20000): Boolean {
+        val obj = device.wait(Until.findObject(By.res(ctx.packageName, id)), timeout) ?: return false
+        obj.click()
+        device.waitForIdle()
+        return true
+    }
+
     /** 1. Default save on Android 10+: a real row in Documents/ADR LOG, no exception. */
     @Test
     fun scopedStorageSaveWritesToDocumentsAdrLog() {
         launchApp()
-        val demo = ctx.getString(R.string.demo_card_title)
-        assertTrue("demo card not found", clickText(demo))
+        assertTrue("demo card not found", clickRes("card_load_demo"))
         // The merge auto-saves to Documents/ADR LOG once it finishes.
         val saveCsv = ctx.getString(R.string.btn_save_csv)
         device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
@@ -158,12 +165,13 @@ class EmulatorQaTest {
     @Test
     fun historyLoadsAfterRotation() {
         launchApp()
-        assertTrue("demo card not found", clickText(ctx.getString(R.string.demo_card_title)))
+        assertTrue("demo card not found", clickRes("card_load_demo"))
         device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
 
         val historyDesc = ctx.getString(R.string.history_button_tooltip)
         val historyButton = device.wait(Until.findObject(By.desc(historyDesc)), 10000)
-            ?: device.findObject(By.descContains(historyDesc))
+            ?: device.findObject(By.descContains("سجل"))
+            ?: device.findObject(By.descContains("History"))
         assertNotNull("history action not found", historyButton)
         historyButton.click()
         assertTrue(
