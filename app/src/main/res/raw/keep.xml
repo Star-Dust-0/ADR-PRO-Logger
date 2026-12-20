@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The manifest names this XML as a plain string (theming-meta = "theming_meta_adr_logger"),
+     so the resource shrinker cannot see the reference and removed it from the 2.2.0 release APK.
+     This file tells the shrinker to keep it. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/theming_meta_adr_logger" />
