@@ -31,12 +31,21 @@ class EmulatorQaTest {
     private val shots = File(ctx.getExternalFilesDir(null), "qa").apply { mkdirs() }
 
     private fun launchApp() {
-        // Name the activity directly: getLaunchIntentForPackage() can come back null right after a
-        // framework restart (system locale change), and the component is known here.
-        val intent = (ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-            ?: Intent().setClassName(ctx.packageName, "com.example.MainActivity"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        ctx.startActivity(intent)
+        // Resolve the launcher through the package manager rather than guessing a class name:
+        // getLaunchIntentForPackage() can come back null while the package manager is still settling.
+        val pm = ctx.packageManager
+        val resolved = pm.getLaunchIntentForPackage(ctx.packageName)
+            ?: pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ctx.packageName),
+                0,
+            ).firstOrNull()?.let { info ->
+                Intent().setComponent(
+                    android.content.ComponentName(info.activityInfo.packageName, info.activityInfo.name),
+                )
+            }
+        requireNotNull(resolved) { "no launcher activity for ${ctx.packageName}" }
+        resolved.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ctx.startActivity(resolved)
         device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 20000)
         device.waitForIdle()
     }

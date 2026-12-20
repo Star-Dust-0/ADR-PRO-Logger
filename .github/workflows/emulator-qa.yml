@@ -92,6 +92,21 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb shell wm dismiss-keyguard || true
+          # Arabic and dark mode are applied once, before anything is installed, so no package
+          # manager race can leave the app unresolvable afterwards.
+          adb shell cmd uimode night yes || true
+          adb root || true
+          sleep 3
+          adb shell setprop persist.sys.locale ar-EG || true
+          adb shell "stop && start" || true
+          sleep 15
+          adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' || true
+          adb shell getprop persist.sys.locale || true
+          adb shell settings put global window_animation_scale 0 || true
+          adb shell settings put global transition_animation_scale 0 || true
+          adb shell settings put global animator_duration_scale 0 || true
+          adb shell wm dismiss-keyguard || true
 
       - name: Build the app and the test APK
         env:
@@ -116,17 +131,6 @@ jobs:
           grep -q "OK (" "$RUNNER_TEMP/instrument.log"
           # Arabic and dark mode last, and only after the app exists: setting an app locale for a
           # package that is not installed yet silently does nothing.
-          adb shell cmd uimode night yes || true
-          # A real Arabic device, not a per-app locale: the emulator image allows root, so set the
-          # system locale and restart the framework, then wait for the device to come back.
-          adb root || true
-          sleep 3
-          adb shell setprop persist.sys.locale ar-EG || true
-          adb shell "stop && start" || true
-          sleep 10
-          adb wait-for-device
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' || true
-          adb shell getprop persist.sys.locale || true
           adb logcat -c || true
           adb shell am instrument -w -r -e class 'com.example.EmulatorQaTest#arabicRtlDarkMode' \
             com.ELE.ADR.Merger.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrument-ar.log"
