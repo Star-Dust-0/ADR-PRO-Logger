@@ -221,10 +221,20 @@ class EmulatorQaTest {
         // The workflow sets the app locale to ar and night mode before this run; assert the result
         // rather than forcing it in-process, so the screenshot shows the real system state.
         launchApp()
-        val arabicDemo = "تجربة سريعة بملفات نموذجية"
-        val found = device.wait(Until.hasObject(By.text(arabicDemo)), 25000)
+        // The toolbar subtitle is always on screen, and it is a localized string: if it reads in
+        // Arabic the app really is running in Arabic, not just the device.
+        val arabicSubtitle = ctx.getString(R.string.subtitle_adr_pro)
+        val found = device.wait(Until.hasObject(By.text(arabicSubtitle)), 25000)
         shot("04-arabic-dark")
         val locale = java.util.Locale.getDefault().toString()
-        assertTrue("Arabic string not on screen (device locale was $locale)", found)
+        assertTrue(
+            "the app did not render its Arabic strings (device locale $locale, expected '$arabicSubtitle')",
+            found,
+        )
+        // And the resources really are the Arabic ones, not the English fallback.
+        assertTrue(
+            "the subtitle resolved to the English text on an ar device",
+            arabicSubtitle.any { it.code in 0x0600..0x06FF },
+        )
     }
 }
