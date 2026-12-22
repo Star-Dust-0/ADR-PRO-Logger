@@ -7,7 +7,14 @@ enum class ExtractionStatus { SUCCESS, EMPTY_CELL, FILE_TOO_SHORT, READ_ERROR }
 enum class OutputFormat { SINGLE_COLUMN_ONLY, DETAILED_WITH_FILENAMES }
 
 /** Whether the phone is ready to read the machine's drive over OTG. */
-enum class MachineStatus { NO_FOLDER, CHECKING, NOT_MOUNTED, READY, ERROR }
+enum class MachineStatus { NO_FOLDER, IDLE, CHECKING, NOT_MOUNTED, READY, ERROR }
+
+/**
+ * The state a machine card starts in. With a saved folder the app is simply idle and waiting for a
+ * Sync; it only reports a problem after a Sync has actually failed.
+ */
+fun initialMachineStatus(hasSavedFolder: Boolean): MachineStatus =
+    if (hasSavedFolder) MachineStatus.IDLE else MachineStatus.NO_FOLDER
 
 data class CsvSampleItem(
     val id: String,

@@ -10,6 +10,7 @@ import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import java.io.File
 import java.io.BufferedReader
+import java.io.InputStream
 import java.math.BigInteger
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -195,7 +196,7 @@ object CsvParserUtil {
     }
 
     /**
-     * Extracts the target cell from a local file (usually a cache copy of a machine file).
+     * Extracts the target cell from a local file.
      *
      * [context] only supplies localized text: without it the item carries the status enum and no
      * message, and the UI shows its own localized label. No user-visible English is produced here.
@@ -206,6 +207,52 @@ object CsvParserUtil {
         uriString: String,
         targetCell: String = "B9",
         context: Context? = null,
+    ): CsvSampleItem = try {
+        file.bufferedReader(Charsets.UTF_8).use { reader ->
+            extractCellFromReader(reader, fileName, uriString, targetCell, context)
+        }
+    } catch (e: Exception) {
+        readErrorItem(fileName, uriString, targetCell, e.localizedMessage ?: context?.getString(R.string.parser_error_read))
+    }
+
+    /**
+     * Extracts the target cell straight from an open stream, with no copy in the cache in between.
+     * The caller owns the stream; this closes it.
+     */
+    fun extractCellFromInputStream(
+        inputStream: InputStream,
+        fileName: String,
+        uriString: String,
+        targetCell: String = "B9",
+        context: Context? = null,
+    ): CsvSampleItem = try {
+        inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+            extractCellFromReader(reader, fileName, uriString, targetCell, context)
+        }
+    } catch (e: Exception) {
+        readErrorItem(fileName, uriString, targetCell, e.localizedMessage ?: context?.getString(R.string.parser_error_read))
+    }
+
+    private fun readErrorItem(
+        fileName: String,
+        uriString: String,
+        targetCell: String,
+        message: String?,
+    ): CsvSampleItem = CsvSampleItem(
+        fileName, fileName, uriString, "-", null, targetCell, 0, "",
+        ExtractionStatus.READ_ERROR, message, emptyList(),
+    )
+
+    /**
+     * The single parse loop. It stops as soon as the target row is behind us and the preview is
+     * full, so a sample file costs a handful of lines rather than the whole document.
+     */
+    private fun extractCellFromReader(
+        reader: BufferedReader,
+        fileName: String,
+        uriString: String,
+        targetCell: String,
+        context: Context?,
     ): CsvSampleItem {
         val ref = parseCellReference(targetCell)
             ?: return CsvSampleItem(
@@ -214,68 +261,54 @@ object CsvParserUtil {
             )
         val (targetRow, targetCol) = ref
         val preview = ArrayList<List<String>>()
-        return try {
-            file.bufferedReader(Charsets.UTF_8).use { reader ->
-                var rowIndex = 0
-                var cellValue: String? = null
-                var record = readCsvRecord(reader)
-                while (record != null) {
-                    val cells = parseCsvRecord(record)
-                    if (preview.size < 20) preview.add(cells)
-                    if (rowIndex == targetRow && targetCol < cells.size) cellValue = cells[targetCol]
-                    rowIndex++
-                    if (rowIndex > targetRow && preview.size >= 20) break
-                    record = readCsvRecord(reader)
-                }
-                val letters = targetCell.filter { it.isLetter() }
-                if (rowIndex > targetRow) {
-                    if (cellValue.isNullOrBlankCell()) {
-                        CsvSampleItem(
-                            fileName, fileName, uriString, "-", null, targetCell,
-                            targetRow + 1, letters, ExtractionStatus.EMPTY_CELL,
-                            context?.getString(R.string.parser_error_cell_empty, targetCell), preview,
-                        )
-                    } else {
-                        val v = cellValue ?: ""
-                        CsvSampleItem(
-                            fileName, fileName, uriString, v, v.replace(",", ".").toDoubleOrNull(),
-                            targetCell, targetRow + 1, letters, ExtractionStatus.SUCCESS, null, preview,
-                        )
-                    }
-                } else {
-                    CsvSampleItem(
-                        fileName, fileName, uriString, "-", null, targetCell,
-                        targetRow + 1, letters, ExtractionStatus.FILE_TOO_SHORT,
-                        context?.getString(R.string.parser_error_short_file, rowIndex, targetRow + 1), preview,
-                    )
-                }
+        var rowIndex = 0
+        var cellValue: String? = null
+        var record = readCsvRecord(reader)
+        while (record != null) {
+            val cells = parseCsvRecord(record)
+            if (preview.size < 20) preview.add(cells)
+            if (rowIndex == targetRow && targetCol < cells.size) cellValue = cells[targetCol]
+            rowIndex++
+            if (rowIndex > targetRow && preview.size >= 20) break
+            record = readCsvRecord(reader)
+        }
+        val letters = targetCell.filter { it.isLetter() }
+        return if (rowIndex > targetRow) {
+            if (cellValue.isNullOrBlankCell()) {
+                CsvSampleItem(
+                    fileName, fileName, uriString, "-", null, targetCell,
+                    targetRow + 1, letters, ExtractionStatus.EMPTY_CELL,
+                    context?.getString(R.string.parser_error_cell_empty, targetCell), preview,
+                )
+            } else {
+                val v = cellValue ?: ""
+                CsvSampleItem(
+                    fileName, fileName, uriString, v, v.replace(",", ".").toDoubleOrNull(),
+                    targetCell, targetRow + 1, letters, ExtractionStatus.SUCCESS, null, preview,
+                )
             }
-        } catch (e: Exception) {
+        } else {
             CsvSampleItem(
-                fileName, fileName, uriString, "-", null, targetCell, 0, "",
-                ExtractionStatus.READ_ERROR,
-                e.localizedMessage ?: context?.getString(R.string.parser_error_read), preview,
+                fileName, fileName, uriString, "-", null, targetCell,
+                targetRow + 1, letters, ExtractionStatus.FILE_TOO_SHORT,
+                context?.getString(R.string.parser_error_short_file, rowIndex, targetRow + 1), preview,
             )
         }
     }
 
-    /** Reads a file through a cache copy, so nothing on the machine stays open while parsing. */
+    /** Reads a URI straight from its provider, with no cache copy in between. */
     fun extractCellFromCsvUri(
         context: Context,
         uri: Uri,
         fileName: String,
         targetCell: String = "B9",
     ): CsvSampleItem {
-        val snapshot = snapshotToCache(context, uri, fileName)
-            ?: return CsvSampleItem(
-                fileName, fileName, uri.toString(), "-", null, targetCell, 0, "",
-                ExtractionStatus.READ_ERROR, context.getString(R.string.parser_error_copy), emptyList(),
-            )
-        return try {
-            extractCellFromCsvFile(snapshot, fileName, uri.toString(), targetCell, context)
-        } finally {
-            snapshot.delete()
-        }
+        val stream = try {
+            context.contentResolver.openInputStream(uri)
+        } catch (_: Exception) {
+            null
+        } ?: return readErrorItem(fileName, uri.toString(), targetCell, context.getString(R.string.parser_error_copy))
+        return extractCellFromInputStream(stream, fileName, uri.toString(), targetCell, context)
     }
 
     fun parseDateFromFolderName(name: String): Date? {

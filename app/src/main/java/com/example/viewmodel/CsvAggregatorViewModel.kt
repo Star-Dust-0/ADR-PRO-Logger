@@ -29,9 +29,14 @@ import com.example.data.model.LoggerMode
 import com.example.data.model.MachineStatus
 import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
+import com.example.data.model.initialMachineStatus
 import com.example.data.util.CsvParserUtil
 import com.example.utils.StoragePrefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -45,6 +50,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.Locale
 
 class CsvAggregatorViewModel(application: Application) : AndroidViewModel(application) {
@@ -114,9 +120,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
-    private val _machineStatus = MutableStateFlow(
-        if (_rootTestUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
-    )
+    private val _machineStatus = MutableStateFlow(initialMachineStatus(_rootTestUriString.value != null))
     val machineStatus: StateFlow<MachineStatus> = _machineStatus.asStateFlow()
 
     // --- ADR LOGER (Legacy) state ---
@@ -132,9 +136,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private val _isLegacySyncing = MutableStateFlow(false)
     val isLegacySyncing: StateFlow<Boolean> = _isLegacySyncing.asStateFlow()
 
-    private val _legacyMachineStatus = MutableStateFlow(
-        if (_legacyRootUriString.value == null) MachineStatus.NO_FOLDER else MachineStatus.NOT_MOUNTED,
-    )
+    private val _legacyMachineStatus = MutableStateFlow(initialMachineStatus(_legacyRootUriString.value != null))
     val legacyMachineStatus: StateFlow<MachineStatus> = _legacyMachineStatus.asStateFlow()
 
     // One-shot events: a dialog or a toast must be delivered once, not replayed after a rotation.
@@ -228,7 +230,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _subFoldersList.value = emptyList()
                 _machineStatus.value = MachineStatus.NO_FOLDER
             } else {
-                _machineStatus.value = MachineStatus.NOT_MOUNTED
+                _machineStatus.value = MachineStatus.IDLE
             }
         }
 
@@ -240,7 +242,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _legacyFilesList.value = emptyList()
                 _legacyMachineStatus.value = MachineStatus.NO_FOLDER
             } else {
-                _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
+                _legacyMachineStatus.value = MachineStatus.IDLE
             }
         }
 
@@ -293,28 +295,44 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     _subFoldersList.value = emptyList()
                     return@launch
                 }
-                val root = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
-                if (root == null || !root.exists() || !root.isDirectory) {
+                val treeUri = Uri.parse(uriStr)
+                val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+                val scanDirId = resolveTestsSubdirId(context, treeUri)
+                _rootFolderName.value = documentName(context, treeUri, rootId) ?: _rootFolderName.value
+                prefs.edit().putString(KEY_PRO_ROOT_NAME, _rootFolderName.value).apply()
+
+                val children = queryChildren(context, treeUri, scanDirId)
+                if (children.isEmpty() && !canOpenTree(context, treeUri)) {
                     _machineStatus.value = MachineStatus.NOT_MOUNTED
                     _subFoldersList.value = emptyList()
                     return@launch
                 }
-                val scanDir = resolveTestsSubdirIfPresent(root)
-                _rootFolderName.value = root.name ?: _rootFolderName.value
-                prefs.edit().putString(KEY_PRO_ROOT_NAME, _rootFolderName.value).apply()
-
-                val children = scanDir.listFiles()
                 val list = ArrayList<TestSubFolder>()
                 for (child in children) {
                     if (child.isDirectory) {
-                        val count = child.listFiles().count { isCsvOrTxt(it) }
-                        list.add(TestSubFolder(child.name ?: "Un-named", child.uri.toString(), count, child.lastModified()))
+                        val count = queryChildren(context, treeUri, child.documentId)
+                            .count { !it.isDirectory && isCsvOrTxtName(it.name) }
+                        list.add(
+                            TestSubFolder(
+                                child.name.ifEmpty { "Un-named" },
+                                childUri(treeUri, child.documentId).toString(),
+                                count,
+                                child.lastModified,
+                            ),
+                        )
                     }
                 }
                 if (list.isEmpty()) {
-                    val count = children.count { isCsvOrTxt(it) }
+                    val count = children.count { !it.isDirectory && isCsvOrTxtName(it.name) }
                     if (count > 0) {
-                        list.add(TestSubFolder(scanDir.name ?: "TESTS", scanDir.uri.toString(), count, scanDir.lastModified()))
+                        list.add(
+                            TestSubFolder(
+                                documentName(context, treeUri, scanDirId) ?: "TESTS",
+                                childUri(treeUri, scanDirId).toString(),
+                                count,
+                                children.maxOfOrNull { it.lastModified } ?: 0L,
+                            ),
+                        )
                     }
                 }
                 _subFoldersList.value = list.sortedWith(CsvParserUtil.dateComparatorNewestFirst())
@@ -375,24 +393,20 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     _legacyFilesList.value = emptyList()
                     return@launch
                 }
-                val root = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
-                if (root == null || !root.exists() || !root.isDirectory) {
-                    _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
-                    _legacyFilesList.value = emptyList()
-                    return@launch
-                }
-                val scanDir = resolveTestsSubdirIfPresent(root)
-                _legacyRootFolderName.value = root.name ?: _legacyRootFolderName.value
+                val treeUri = Uri.parse(uriStr)
+                val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+                val scanDirId = resolveTestsSubdirId(context, treeUri)
+                _legacyRootFolderName.value = documentName(context, treeUri, rootId) ?: _legacyRootFolderName.value
                 prefs.edit().putString(KEY_LEGACY_ROOT_NAME, _legacyRootFolderName.value).apply()
 
-                val files = scanDir.listFiles()
-                    .filter { isCsvOrTxt(it) }
-                    .map { doc ->
+                val files = queryChildren(context, treeUri, scanDirId)
+                    .filter { !it.isDirectory && isCsvOrTxtName(it.name) }
+                    .map { child ->
                         LegacyCsvFile(
-                            fileName = doc.name ?: "log.CSV",
-                            uriString = doc.uri.toString(),
-                            sizeBytes = doc.length(),
-                            lastModified = doc.lastModified(),
+                            fileName = child.name.ifEmpty { "log.CSV" },
+                            uriString = childUri(treeUri, child.documentId).toString(),
+                            sizeBytes = child.size,
+                            lastModified = child.lastModified,
                         )
                     }
                     .sortedWith(CsvParserUtil.legacyFileDateComparatorNewestFirst())
@@ -560,6 +574,85 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         return CsvParserUtil.snapshotToCache(context, uri, fileName)
     }
 
+    /** One row of a SAF directory listing, read with a single query instead of per-file Binder calls. */
+    private class SafChild(
+        val documentId: String,
+        val name: String,
+        val mimeType: String?,
+        val size: Long,
+        val lastModified: Long,
+    ) {
+        val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+    }
+
+    private fun isCsvOrTxtName(name: String): Boolean =
+        name.endsWith(".csv", ignoreCase = true) || name.endsWith(".txt", ignoreCase = true)
+
+    /**
+     * Lists one directory with a single ContentResolver query, projecting only the five columns the
+     * app needs. This replaces DocumentFile.listFiles(), which costs a Binder round trip per child.
+     */
+    private fun queryChildren(context: Context, treeUri: Uri, parentDocumentId: String): List<SafChild> {
+        if (!DocumentsContract.isTreeUri(treeUri)) return emptyList()
+        val out = ArrayList<SafChild>()
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        try {
+            context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                ),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    if (id != null) {
+                        out.add(
+                            SafChild(
+                                documentId = id,
+                                name = c.getString(1) ?: "",
+                                mimeType = c.getString(2),
+                                size = c.getLong(3),
+                                lastModified = c.getLong(4),
+                            ),
+                        )
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // Fall through with whatever was read; callers treat an empty list as "nothing there".
+        }
+        return out
+    }
+
+    private fun childUri(treeUri: Uri, documentId: String): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+
+    private fun documentName(context: Context, treeUri: Uri, documentId: String): String? = try {
+        context.contentResolver.query(
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
+            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** The TESTS/TEST document id under a picked tree, or the tree itself when it already is TESTS. */
+    private fun resolveTestsSubdirId(context: Context, treeUri: Uri): String {
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val rootName = documentName(context, treeUri, rootId)?.uppercase(Locale.ROOT) ?: ""
+        if (rootName == "TESTS" || rootName == "TEST") return rootId
+        val sub = queryChildren(context, treeUri, rootId).firstOrNull {
+            it.isDirectory && (it.name.equals("TESTS", ignoreCase = true) || it.name.equals("TEST", ignoreCase = true))
+        }
+        return sub?.documentId ?: rootId
+    }
+
     /** If the user picked the drive root instead of TESTS/TEST directly, step into TESTS/TEST automatically. */
     private fun resolveTestsSubdirIfPresent(root: DocumentFile): DocumentFile {
         val rootName = root.name?.uppercase(Locale.ROOT) ?: ""
@@ -607,25 +700,25 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     private suspend fun waitForMachineVolume(context: Context, treeUri: Uri): Boolean {
         val volumeId = volumeIdOf(treeUri)
         val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
-        val deadline = SystemClock.elapsedRealtime() + 8000
-        var stableSince = 0L
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (cancelBatch) return false
+
+        fun mounted(): Boolean {
             val volume = if (manager != null && volumeId != null) {
                 manager.storageVolumes.firstOrNull { it.uuid.equals(volumeId, ignoreCase = true) }
-            } else null
+            } else {
+                null
+            }
             val state = volume?.state
-            val mounted = volume == null || state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
-            if (!mounted) {
-                stableSince = 0L
-                delay(400)
-                continue
-            }
-            if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
-            if (SystemClock.elapsedRealtime() - stableSince >= 1500) {
-                return canOpenTree(context, treeUri)
-            }
+            return volume == null || state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
+        }
+
+        // A drive that is already mounted and readable is used at once: no artificial wait.
+        if (mounted() && canOpenTree(context, treeUri)) return true
+
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (cancelBatch) return false
             delay(250)
+            if (mounted() && canOpenTree(context, treeUri)) return true
         }
         return false
     }
@@ -853,14 +946,14 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             _isProcessing.value = true
             _progress.value = 0.1f
             val context = getApplication<Application>()
-            val folder = DocumentFile.fromTreeUri(context, treeUri)
-            if (folder == null || !folder.isDirectory) {
+            if (!canOpenTree(context, treeUri)) {
                 _isProcessing.value = false
                 _toastMessage.value = context.getString(R.string.error_folder_unreadable)
                 return@launch
             }
-            _folderName.value = folder.name ?: "Samples_Folder"
-            val children = folder.listFiles().filter { isCsvOrTxt(it) }
+            val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+            _folderName.value = documentName(context, treeUri, rootId) ?: "Samples_Folder"
+            val children = queryChildren(context, treeUri, rootId).filter { !it.isDirectory && isCsvOrTxtName(it.name) }
             if (children.isEmpty()) {
                 _isProcessing.value = false
                 _extractedItems.value = emptyList()
@@ -868,10 +961,10 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _toastMessage.value = context.getString(R.string.error_no_csv_in_folder)
                 return@launch
             }
-            val sorted = children.sortedWith { f1, f2 ->
-                CsvParserUtil.naturalSortComparator().compare(f1.name ?: "", f2.name ?: "")
+            val sorted = children.sortedWith { a, b ->
+                CsvParserUtil.naturalSortComparator().compare(a.name, b.name)
             }
-            currentLoadedUris = sorted.map { (it.name ?: "sample.csv") to it.uri }
+            currentLoadedUris = sorted.map { it.name.ifEmpty { "sample.csv" } to childUri(treeUri, it.documentId) }
             processLoadedUris()
         }
     }
@@ -922,16 +1015,47 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             cancelBatch = false
             val context = getApplication<Application>()
             val target = _targetCell.value
-            val total = currentLoadedUris.size
-            val items = ArrayList<CsvSampleItem>()
+            val pairs = currentLoadedUris
+            val total = pairs.size
+            if (total == 0) {
+                _isProcessing.value = false
+                return@launch
+            }
+            val results = arrayOfNulls<CsvSampleItem>(total)
+            val finished = AtomicInteger(0)
+            coroutineScope {
+                // Four readers at a time: enough to hide Binder latency, few enough for an OTG drive.
+                val gate = Semaphore(4)
+                pairs.forEachIndexed { index, pair ->
+                    launch {
+                        gate.withPermit {
+                            ensureActive()
+                            if (!cancelBatch) {
+                                val item = readOneSample(
+                                    context, pair.first, pair.second, target,
+                                    isNewest = index == total - 1,
+                                )
+                                results[index] = item.copy(id = "$index:${pair.second}")
+                            }
+                            val done = finished.incrementAndGet()
+                            if (done == total || done % 5 == 0) {
+                                _progress.value = done.toFloat() / total
+                            }
+                        }
+                    }
+                }
+            }
+            if (cancelBatch) {
+                _isProcessing.value = false
+                return@launch
+            }
+            _progress.value = 1f
+            val items = results.filterNotNull()
             var maxVal = Double.NEGATIVE_INFINITY
             var minVal = Double.POSITIVE_INFINITY
             var validCount = 0
             var numericSum = 0.0
-            for ((index, pair) in currentLoadedUris.withIndex()) {
-                if (cancelBatch) break
-                val item = readOneSample(context, pair.first, pair.second, target)
-                items.add(item.copy(id = "$index:${pair.second}"))
+            for (item in items) {
                 val num = item.numericValue
                 if (item.status == ExtractionStatus.SUCCESS && num != null) {
                     numericSum += num
@@ -939,11 +1063,6 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                     if (num > maxVal) maxVal = num
                     if (num < minVal) minVal = num
                 }
-                _progress.value = (index + 1).toFloat() / total
-            }
-            if (cancelBatch) {
-                _isProcessing.value = false
-                return@launch
             }
             val avg = if (validCount > 0) numericSum / validCount else 0.0
             val max = if (validCount > 0) maxVal else 0.0
@@ -959,32 +1078,59 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private suspend fun readOneSample(context: Context, name: String, uri: Uri, target: String): CsvSampleItem {
-        if (isOnAnyMachine(uri) && isStillChanging(context, uri)) {
-            delay(900)
-            if (isStillChanging(context, uri)) {
-                return CsvSampleItem(
-                    name, name, uri.toString(), "-", null, target, 0, "",
-                    ExtractionStatus.READ_ERROR, context.getString(R.string.error_file_busy), emptyList(),
-                )
-            }
-        }
-        val snapshot = snapshotUriOrLocalFile(context, uri, name)
-            ?: return CsvSampleItem(
+    /**
+     * Reads one sample straight from its stream: no cache copy, no per-file sleep.
+     *
+     * Only the newest file of a machine batch gets the short "still being written" check, which is
+     * the file the instrument is most likely appending to right now.
+     */
+    private suspend fun readOneSample(
+        context: Context,
+        name: String,
+        uri: Uri,
+        target: String,
+        isNewest: Boolean,
+    ): CsvSampleItem {
+        if (isNewest && isOnAnyMachine(uri) && isStillChanging(context, uri, 120L)) {
+            return CsvSampleItem(
                 name, name, uri.toString(), "-", null, target, 0, "",
-                ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
+                ExtractionStatus.READ_ERROR, context.getString(R.string.error_file_busy), emptyList(),
             )
+        }
         return try {
-            CsvParserUtil.extractCellFromCsvFile(snapshot, name, uri.toString(), target, context)
-        } finally {
-            if (snapshot.parentFile?.name == "machine_snapshot") snapshot.delete()
+            if (uri.scheme == "file") {
+                val file = File(uri.path ?: "")
+                if (!file.exists()) {
+                    CsvSampleItem(
+                        name, name, uri.toString(), "-", null, target, 0, "",
+                        ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
+                    )
+                } else {
+                    CsvParserUtil.extractCellFromCsvFile(file, name, uri.toString(), target, context)
+                }
+            } else {
+                val stream = context.contentResolver.openInputStream(uri)
+                if (stream == null) {
+                    CsvSampleItem(
+                        name, name, uri.toString(), "-", null, target, 0, "",
+                        ExtractionStatus.READ_ERROR, context.getString(R.string.error_copy_failed), emptyList(),
+                    )
+                } else {
+                    CsvParserUtil.extractCellFromInputStream(stream, name, uri.toString(), target, context)
+                }
+            }
+        } catch (t: Throwable) {
+            CsvSampleItem(
+                name, name, uri.toString(), "-", null, target, 0, "",
+                ExtractionStatus.READ_ERROR, t.localizedMessage ?: context.getString(R.string.error_copy_failed), emptyList(),
+            )
         }
     }
 
-    private suspend fun isStillChanging(context: Context, uri: Uri): Boolean = try {
+    private suspend fun isStillChanging(context: Context, uri: Uri, millis: Long): Boolean = try {
         val doc = DocumentFile.fromSingleUri(context, uri) ?: return false
         val first = doc.length() to doc.lastModified()
-        delay(300)
+        delay(millis)
         val second = doc.length() to doc.lastModified()
         first != second
     } catch (_: Throwable) {
