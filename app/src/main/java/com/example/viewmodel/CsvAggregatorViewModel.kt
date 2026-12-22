@@ -31,6 +31,7 @@ import com.example.data.model.OutputFormat
 import com.example.data.model.TestSubFolder
 import com.example.data.model.initialMachineStatus
 import com.example.data.util.CsvParserUtil
+import com.example.data.util.resolveTargetDocumentId
 import com.example.utils.StoragePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -399,7 +400,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _legacyRootFolderName.value = documentName(context, treeUri, rootId) ?: _legacyRootFolderName.value
                 prefs.edit().putString(KEY_LEGACY_ROOT_NAME, _legacyRootFolderName.value).apply()
 
-                val files = queryChildren(context, treeUri, scanDirId)
+                val children = queryChildren(context, treeUri, scanDirId)
+                if (children.isEmpty() && !canOpenTree(context, treeUri)) {
+                    _legacyMachineStatus.value = MachineStatus.NOT_MOUNTED
+                    _legacyFilesList.value = emptyList()
+                    return@launch
+                }
+                val files = children
                     .filter { !it.isDirectory && isCsvOrTxtName(it.name) }
                     .map { child ->
                         LegacyCsvFile(
@@ -651,16 +658,6 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
             it.isDirectory && (it.name.equals("TESTS", ignoreCase = true) || it.name.equals("TEST", ignoreCase = true))
         }
         return sub?.documentId ?: rootId
-    }
-
-    /** If the user picked the drive root instead of TESTS/TEST directly, step into TESTS/TEST automatically. */
-    private fun resolveTestsSubdirIfPresent(root: DocumentFile): DocumentFile {
-        val rootName = root.name?.uppercase(Locale.ROOT) ?: ""
-        if (rootName == "TESTS" || rootName == "TEST") return root
-        val sub = root.listFiles().firstOrNull {
-            it.isDirectory && (it.name.equals("TESTS", ignoreCase = true) || it.name.equals("TEST", ignoreCase = true))
-        }
-        return sub ?: root
     }
 
     // =========================================================================
@@ -938,9 +935,6 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
     // ADR LOGER PRO: Batch loading, extraction, and export
     // =========================================================================
 
-    private fun isCsvOrTxt(f: DocumentFile): Boolean =
-        f.isFile && (f.name?.endsWith(".csv", true) == true || f.name?.endsWith(".txt", true) == true)
-
     fun loadFolderFromUri(treeUri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             _isProcessing.value = true
@@ -951,9 +945,13 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
                 _toastMessage.value = context.getString(R.string.error_folder_unreadable)
                 return@launch
             }
-            val rootId = DocumentsContract.getTreeDocumentId(treeUri)
-            _folderName.value = documentName(context, treeUri, rootId) ?: "Samples_Folder"
-            val children = queryChildren(context, treeUri, rootId).filter { !it.isDirectory && isCsvOrTxtName(it.name) }
+            val targetDocId = resolveTargetDocumentId(
+                isDocumentUri = DocumentsContract.isDocumentUri(context, treeUri),
+                documentId = { DocumentsContract.getDocumentId(treeUri) },
+                treeDocumentId = { DocumentsContract.getTreeDocumentId(treeUri) },
+            )
+            _folderName.value = documentName(context, treeUri, targetDocId) ?: "Samples_Folder"
+            val children = queryChildren(context, treeUri, targetDocId).filter { !it.isDirectory && isCsvOrTxtName(it.name) }
             if (children.isEmpty()) {
                 _isProcessing.value = false
                 _extractedItems.value = emptyList()
