@@ -1,164 +1,117 @@
-<p align="center">
-  <img src="docs/icon.png" width="112" alt="ADR PRO app icon">
-</p>
+<div align="center">
 
-<h1 align="center">ADR PRO</h1>
+<img src="docs/icon.svg" alt="ADR PRO" width="88" height="88">
 
-<p align="center">
-  <strong>Turn daily ADR machine test logs into organised, shareable results.</strong>
-</p>
+# ADR PRO
 
-<p align="center">
-  <a href="https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest"><img src="https://img.shields.io/github/v/release/Star-Dust-0/ADR-PRO-Logger?display_name=tag&color=2563eb" alt="Latest release"></a>
-  <a href="https://github.com/Star-Dust-0/ADR-PRO-Logger/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Star-Dust-0/ADR-PRO-Logger" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0 and newer">
-  <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin">
-</p>
+**ELE ADR Touch PRO Log Merger.** Pull the compression readings out of your ADR machine's CSV logs, merge them into one clean sheet, and leave the machine's own files exactly as they were.
 
-<p align="center">
-  <a href="#why-adr-pro">Why ADR PRO</a> ·
-  <a href="#key-features">Features</a> ·
-  <a href="#getting-started">Getting started</a> ·
-  <a href="#build-from-source">Build from source</a>
-</p>
+[![Latest release](https://img.shields.io/github/v/release/Star-Dust-0/ADR-PRO-Logger?label=release&color=0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/blob/main/LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-0c5e95?logo=android&logoColor=white)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
+
+[Download](#download) &nbsp;·&nbsp; [Screens](#screens) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [FAQ](#faq)
+
+</div>
 
 ---
 
-## Less manual handling. More dependable test records.
-
-ADR PRO is an Android companion for ELE ADR testing workflows. It helps technicians collect daily CSV test results, extract the required reading, and prepare consolidated records without manually opening and copying values from file after file.
-
-Whether your workflow uses the current **ADR LOGER PRO** output or pre-aggregated files from the **legacy ADR LOGER**, ADR PRO brings the essential tasks together in one focused interface.
-
-## Why ADR PRO
-
-- **Save repetitive work:** collect readings from multiple test files in a batch instead of opening each CSV individually.
-- **Keep the source drive protected:** machine test files are accessed in read-only mode; exports are written to your chosen destination, not back to the machine drive.
-- **Work in the field:** connect to supported USB storage through Android OTG and manage the workflow from your phone or tablet.
-- **Keep records accessible:** review previous batches in the on-device history and export results when needed.
-- **Use the interface you prefer:** English and Arabic are supported, including right-to-left layout, with light and dark themes.
-
-## Key features
-
-### Two logger workflows
-
-| Mode | What it does |
-| --- | --- |
-| **ADR LOGER PRO** | Browse date-based test folders, merge the CSV files in a selected batch, and review the extracted readings. |
-| **ADR LOGER (Legacy)** | Browse existing daily CSV result sheets and export or share them directly without running the merge process again. |
-
-### Batch extraction and CSV handling
-
-- Select a folder, multiple CSV files, or the machine's `TESTS` root.
-- Process a date folder as a batch.
-- Extract a configurable cell from each source file. The default target is `B9`.
-- Handle common CSV variations, including quoted fields, escaped quotes, semicolon-separated data, decimal-comma values, and multiline quoted records.
-- Review extracted readings in a table and inspect source-file content when needed.
-
-### Safer file handling
-
-- Read machine files in read-only mode.
-- Wait for the USB drive to be mounted and ready before reading.
-- Work from cached copies of source CSV files during parsing.
-- Save merged output to the selected destination. The default export location is `Documents/ADR LOG`.
-- Share exported results with compatible Android apps.
-
-### History and updates
-
-- Keep a local history of processed batches so earlier results can be reopened or deleted.
-- Check GitHub Releases for app updates.
-- Verify downloaded update files using their published SHA-256 digest before installation.
-
 ## Screens
 
-**ADR LOGER PRO.** Pick the TESTS folder on the machine, then tap Sync when the drive is ready. Read-only, always.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/pro-home.png" alt="ADR LOGER PRO ready to sync" width="240"><br><sub><b>Ready to sync</b><br>One tap loads the TESTS folder</sub></td>
+    <td align="center"><img src="docs/screenshots/manual-import.png" alt="Manual import" width="240"><br><sub><b>Manual import</b><br>A folder, or a few files</sub></td>
+    <td align="center"><img src="docs/screenshots/legacy-files.png" alt="Daily CSV files" width="240"><br><sub><b>Daily files</b><br>Preview, share, export</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/pro-home-dark.png" alt="Dark theme" width="240"><br><sub><b>Dark theme</b><br>Made for a dim lab</sub></td>
+    <td align="center"><img src="docs/screenshots/pro-home-ar.png" alt="Arabic, right to left" width="240"><br><sub><b>Arabic</b><br>The whole app, right to left</sub></td>
+    <td align="center"><sub>Screens shown at a 360dp phone width.</sub></td>
+  </tr>
+</table>
 
-<img src="docs/screenshots/pro-home.png" alt="ADR LOGER PRO home screen with the TESTS folder ready to sync" width="320">
+## Features
 
-**Manual import.** Bring in a whole folder or a few CSV files straight from the phone.
+| | |
+| --- | --- |
+| **Sync from the machine** | Connect the machine over USB OTG, tap Sync, and the app reads the `TESTS` folder for you. A saved folder starts as *Ready to sync*, so opening the app never greets you with an error. |
+| **TESTS folder merging** | Pick a date folder and every CSV inside it is read, the chosen cell is extracted, and the batch is merged into one file. A 146-file batch takes seconds. |
+| **Daily CSV export** | In ADR LOGER mode the daily result sheets are listed as they are, ready to preview, share, or export, with no merging step. |
+| **Read-only, by design** | The app asks Android for read access only, never writes to the machine's drive, and refuses to save merged files back onto it. Your machine's own logs stay untouched. |
+| **Arabic and English** | Full translations in both languages, including a right-to-left layout that mirrors the whole interface. |
+| **Light and dark** | Both themes follow the phone, with Samsung One UI cards, tabs and buttons in each. |
 
-<img src="docs/screenshots/manual-import.png" alt="Manual import with the folder and CSV file options" width="320">
+## How it works
 
-**ADR LOGER.** Every daily CSV file in one list, ready to preview, export or share.
+1. **Connect** the machine to your phone with a USB OTG cable and wait for Android to show the drive.
+2. **Tap Sync** on the machine card. The app checks the drive is mounted and readable before it reads a single file.
+3. **Pick a date folder** (PRO) or a daily file (LOGER). PRO extracts the target cell from every file in the batch and merges them.
+4. **Save or share.** Results are saved to the folder you chose, the default being `Documents/ADR LOG`, and the batch is kept in History so you can reopen it later.
 
-<img src="docs/screenshots/legacy-files.png" alt="ADR LOGER daily CSV files with preview, share and export actions" width="320">
+## Download
 
-**Dark theme.** The same layout, made for a dim lab.
+**[Get the latest release](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)** from the releases page, install the `.apk`, and the app checks for updates by itself from then on.
 
-<img src="docs/screenshots/pro-home-dark.png" alt="ADR LOGER PRO in the dark theme" width="320">
-
-**Arabic.** The whole app right to left, with the same layout and the same steps.
-
-<img src="docs/screenshots/pro-home-ar.png" alt="ADR LOGER PRO in Arabic, right to left" width="320">
-
-## Getting started
-
-1. Download the latest APK from **[GitHub Releases](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)**.
-2. Install ADR PRO on an Android device running Android 8.0 (API 26) or newer.
-3. Connect the machine's USB storage using a compatible OTG adapter, or choose CSV files already available on the device.
-4. Open the appropriate logger mode:
-   - Choose **ADR LOGER PRO** to process a batch of test files.
-   - Choose **ADR LOGER** to work with an existing daily result sheet.
-5. Review the extracted data, then save or share the output.
-
-> **Important:** Safely eject the USB drive through Android after finishing the workflow. ADR PRO is designed to read machine files, not to modify them.
-
-## Requirements
+**Requirements**
 
 - Android 8.0 (API 26) or newer.
-- A compatible Android device and, when using machine storage, a supported USB OTG connection.
-- CSV files generated by the supported ELE ADR logger workflows.
+- A supported USB OTG connection when you read from the machine.
+- CSV files produced by the supported ELE ADR logger workflows.
 
-## Build from source
+## FAQ
 
-### Toolchain
+<details>
+<summary><b>Can the app damage the files on my machine?</b></summary>
 
-- Android Studio with a compatible Android Gradle Plugin.
-- JDK 21.
-- Android SDK configured for the project.
-- Access to the GitHub Packages dependencies used by the One UI design libraries.
+No. The app holds read-only access to the machine's drive, never creates, renames, moves or deletes anything there, and will not accept that drive as a save location. It also checks that a file has stopped growing before it reads it, so a log the machine is still writing is skipped rather than half-read.
+</details>
 
-### Build a debug APK
+<details>
+<summary><b>Which cell does it read?</b></summary>
 
-From the repository root:
+`B9` by default. You can change the target cell in Settings, and the whole batch is re-read with the new cell.
+</details>
 
-```bash
-gradle testDebugUnitTest
-gradle assembleDebug
-```
+<details>
+<summary><b>Where are merged files saved?</b></summary>
 
-The debug APK is generated at:
+`Documents/ADR LOG` unless you pick another folder in Settings. The choice is remembered, and the machine's drive cannot be chosen.
+</details>
 
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+<details>
+<summary><b>Does it need an internet connection?</b></summary>
 
-For GitHub Packages dependencies, configure a GitHub username and a token with package read access using Gradle properties (`gpr.user`, `gpr.token`) or the environment variables `GPR_USER` and `GPR_TOKEN`. Do not commit credentials or signing keys.
+Only for update checks. Merging, exporting and history all work offline.
+</details>
 
-## Project details
+<details>
+<summary><b>Does it work in Arabic?</b></summary>
+
+Yes. Switch the phone to Arabic and the app follows, with a mirrored layout and Arabic labels throughout.
+</details>
+
+## Technical details
 
 | Item | Value |
 | --- | --- |
 | Application ID | `com.ELE.ADR.Merger` |
-| Current version | `2.1.0` |
-| Minimum Android version | Android 8.0 (API 26) |
-| Main technologies | Kotlin, Android, Room, and Samsung One UI design components |
+| Version | 2.3.0 |
+| Minimum Android | 8.0 (API 26) |
+| Built with | Kotlin, AndroidX, Room, and Samsung One UI design components |
 | License | MIT |
 
-## Releases and changes
+## Acknowledgements
 
-- **[Download the latest release](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)**
-- **[View all releases](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases)**
-- **[Read the changelog](CHANGELOG.md)**
-
-## Contributing and support
-
-Bug reports, reproducible issues, and focused improvement proposals are welcome. Before opening an issue, check whether it has already been reported and include the Android version, app version, steps to reproduce, and relevant non-sensitive log details.
+- The One UI components come from the open source [One UI Design library](https://github.com/tribalfs/oneui-design).
+- Built on AndroidX, Jetpack and Kotlin.
 
 ## License
 
-ADR PRO is distributed under the [MIT License](LICENSE).
+ADR PRO is released under the [MIT License](LICENSE). Copyright (c) 2026 Mohamed Elnaggar.
 
 ---
 
-<p align="center"><sub>Built for practical ADR testing workflows · Brought to you by Instinct</sub></p>
+<div align="center">
+<sub>Built by <b>Mohamed Elnaggar</b> · Brought to you by <a href="https://instinct.com">Instinct</a></sub>
+</div>
