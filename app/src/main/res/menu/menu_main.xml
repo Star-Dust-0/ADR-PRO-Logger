@@ -15,4 +15,16 @@
         android:id="@+id/action_about"
         android:title="@string/settings_section_about"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_change_tests_folder"
+        android:title="@string/menu_change_folder"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_disconnect_machine"
+        android:title="@string/menu_disconnect"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_load_demo"
+        android:title="@string/menu_try_demo"
+        app:showAsAction="never" />
 </menu>

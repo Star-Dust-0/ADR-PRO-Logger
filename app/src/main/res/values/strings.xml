@@ -131,10 +131,10 @@
     <string name="toast_save_location_machine">That is the machine\'s drive. Choose a folder on the phone instead.</string>
     <string name="toast_machine_not_ready">The machine\'s drive is not ready yet. Wait for it to appear, then try again.</string>
     <string name="machine_checking">Waiting for the phone to finish loading the drive…</string>
-    <string name="machine_waiting_title">The drive is not ready</string>
-    <string name="machine_waiting_desc">The phone has not finished bringing the machine\'s drive up. Wait a few seconds, check the OTG cable, then tap Retry. Nothing is read until then.</string>
+    <string name="machine_waiting_title">Drive not detected</string>
+    <string name="machine_waiting_desc">Check the OTG cable, wait a moment, then tap Sync.</string>
     <string name="machine_error_title">Could not read the drive</string>
-    <string name="machine_error_desc">The folder could not be opened. Reconnect the OTG cable, then tap Retry.</string>
+    <string name="machine_error_desc">Could not open TESTS folder. Reconnect OTG and tap Sync.</string>
     <string name="machine_retry">Retry</string>
     <string name="error_file_busy">The machine is still writing this file</string>
     <string name="error_copy_failed">Could not copy this file from the machine</string>
@@ -142,12 +142,12 @@
     <!-- OneUI Redesign & Dual Mode (ADR LOGER PRO / ADR LOGER) -->
     <string name="mode_adr_pro">ADR LOGER PRO</string>
     <string name="mode_adr_legacy">ADR LOGER</string>
-    <string name="subtitle_adr_pro">Merge individual sample CSVs from TESTS folders</string>
-    <string name="subtitle_adr_legacy">Export daily CSV sheets directly from TESTS memory</string>
+    <string name="subtitle_adr_pro">Merge TESTS folders</string>
+    <string name="subtitle_adr_legacy">Export daily CSVs</string>
     <string name="section_logger_memory">Logger Memory (TESTS)</string>
     <string name="section_pro_memory">ADR LOGER PRO · TESTS Folders</string>
     <string name="section_legacy_memory">ADR LOGER · Daily CSV Files</string>
-    <string name="section_other_sources">Other Options</string>
+    <string name="section_other_sources">Manual Import</string>
     <string name="btn_merge">Merge</string>
     <string name="btn_export">Export</string>
     <string name="btn_refresh">Refresh</string>
@@ -184,4 +184,11 @@
     <string name="error_open_document">Could not open the selected document for writing</string>
     <string name="share_subject">ADR PRO Results - %1$s</string>
     <string name="share_body">Extracted cell %1$s values for %2$d samples from folder %3$s</string>
+    <string name="btn_sync">Sync</string>
+    <string name="machine_idle_title">Ready to sync</string>
+    <string name="machine_idle_desc">Connect the OTG cable and tap Sync to load TESTS.</string>
+    <string name="memory_status_idle">Read-only · Tap Sync</string>
+    <string name="menu_try_demo">Try Demo Files</string>
+    <string name="menu_change_folder">Change TESTS Folder</string>
+    <string name="menu_disconnect">Disconnect Machine</string>
 </resources>

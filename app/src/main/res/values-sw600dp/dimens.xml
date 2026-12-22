@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ToolbarLayout already provides adaptive side margins on tablets/foldables. -->
+    <dimen name="screen_content_horizontal_margin">0dp</dimen>
+</resources>

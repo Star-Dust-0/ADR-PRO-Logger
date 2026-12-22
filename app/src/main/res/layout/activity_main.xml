@@ -21,6 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:paddingHorizontal="@dimen/screen_content_horizontal_margin"
             android:paddingBottom="32dp">
 
             <!-- Top Logger Mode Selector: ADR LOGER PRO vs ADR LOGER -->
@@ -29,7 +30,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="8dp">
+                android:layout_marginBottom="10dp">
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
@@ -51,6 +52,7 @@
                 android:text="@string/section_logger_memory" />
 
             <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                app:roundedCorners="all"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?android:colorBackground"
@@ -112,23 +114,6 @@
                         android:src="@drawable/ic_oui_refresh"
                         app:tint="?attr/colorPrimary" />
 
-                    <ImageButton
-                        android:id="@+id/btn_change_memory"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/btn_change_test_root"
-                        android:src="@drawable/ic_oui_folder"
-                        app:tint="@color/icon_tint_secondary" />
-
-                    <ImageButton
-                        android:id="@+id/btn_disconnect_memory"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/btn_unmount"
-                        android:src="@drawable/ic_oui_error"
-                        app:tint="@color/icon_danger" />
                 </LinearLayout>
 
                 <!-- State A: Not configured yet -->
@@ -194,6 +179,14 @@
                         android:layout_height="32dp"
                         android:visibility="gone" />
 
+                    <ImageView
+                        android:id="@+id/img_status_icon"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_machine_usb"
+                        app:tint="?attr/colorPrimary" />
+
                     <TextView
                         android:id="@+id/tv_status_title"
                         android:layout_width="wrap_content"
@@ -214,12 +207,12 @@
                         android:textSize="13sp" />
 
                     <androidx.appcompat.widget.AppCompatButton
-                        android:id="@+id/btn_retry_memory"
+                        android:id="@+id/btn_sync_memory"
                         style="@style/OneUI.ContainedButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="@string/machine_retry"
+                        android:text="@string/btn_sync"
                         android:theme="@style/OneUI.ContainedButtonTheme" />
                 </LinearLayout>
 
@@ -260,6 +253,7 @@
                     android:text="@string/home_section_results" />
 
                 <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                    app:roundedCorners="all"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="?android:colorBackground"
@@ -475,11 +469,13 @@
 
             <!-- Section 3: Other Sources / Quick Tools -->
             <dev.oneuiproject.oneui.widget.Separator
+                android:id="@+id/section_manual_import"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/section_other_sources" />
 
             <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                app:roundedCorners="all"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?android:colorBackground"
@@ -498,7 +494,6 @@
 
                 <dev.oneuiproject.oneui.widget.CardItemView
                     android:id="@+id/card_pick_files"
-                    app:iconTint="?attr/colorPrimary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:icon="@drawable/ic_oui_file_type_excel"
@@ -506,17 +501,6 @@
                     app:showTopDivider="true"
                     app:summary="@string/home_row_files_desc"
                     app:title="@string/home_row_files" />
-
-                <dev.oneuiproject.oneui.widget.CardItemView
-                    android:id="@+id/card_load_demo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_oui_download"
-                    app:iconTint="?attr/colorPrimary"
-                    app:showBottomDivider="false"
-                    app:showTopDivider="true"
-                    app:summary="@string/demo_card_desc"
-                    app:title="@string/demo_card_title" />
 
             </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
 

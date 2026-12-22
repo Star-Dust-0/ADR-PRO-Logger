@@ -121,7 +121,33 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, com.example.ui.AboutActivity::class.java))
             true
         }
+        R.id.action_change_tests_folder -> {
+            pickMachineTestsLauncher.launch(null)
+            true
+        }
+        R.id.action_disconnect_machine -> {
+            showDisconnectDialog()
+            true
+        }
+        R.id.action_load_demo -> {
+            if (viewModel.loggerMode.value == LoggerMode.PRO) {
+                viewModel.loadDemoFolder()
+            } else {
+                viewModel.loadDemoLegacyFiles()
+            }
+            true
+        }
         else -> super.onOptionsItemSelected(item)
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val hasFolder = if (viewModel.loggerMode.value == LoggerMode.PRO) {
+            viewModel.rootTestUriString.value != null
+        } else {
+            viewModel.legacyRootUriString.value != null
+        }
+        menu.findItem(R.id.action_disconnect_machine)?.isEnabled = hasFolder
+        return super.onPrepareOptionsMenu(menu)
     }
 
     private fun setupAdapters() {
@@ -165,10 +191,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupClickListeners() {
         binding.btnSelectTestsRoot.setOnClickListener { pickMachineTestsLauncher.launch(null) }
-        binding.btnChangeMemory.setOnClickListener { pickMachineTestsLauncher.launch(null) }
         binding.btnRefreshMemory.setOnClickListener { rescanCurrentMode() }
-        binding.btnRetryMemory.setOnClickListener { rescanCurrentMode() }
-        binding.btnDisconnectMemory.setOnClickListener { showDisconnectDialog() }
+        binding.btnSyncMemory.setOnClickListener { rescanCurrentMode() }
 
         binding.btnProShare.setOnClickListener { viewModel.shareCombinedCsv(this) }
         binding.btnProSave.setOnClickListener {
@@ -185,13 +209,6 @@ class MainActivity : AppCompatActivity() {
         binding.cardPickFolder.setOnClickListener { pickLocalFolderLauncher.launch(null) }
         binding.cardPickFiles.setOnClickListener {
             pickCsvFilesLauncher.launch(arrayOf("text/*", "text/comma-separated-values", "application/csv", "*/*"))
-        }
-        binding.cardLoadDemo.setOnClickListener {
-            if (viewModel.loggerMode.value == LoggerMode.PRO) {
-                viewModel.loadDemoFolder()
-            } else {
-                viewModel.loadDemoLegacyFiles()
-            }
         }
     }
 
@@ -221,6 +238,7 @@ class MainActivity : AppCompatActivity() {
                             ignoreTabCallback = true
                             binding.modeTabs.getTabAt(want)?.select()
                             ignoreTabCallback = false
+                            invalidateOptionsMenu()
                         }
                     }
                 }
@@ -264,6 +282,7 @@ class MainActivity : AppCompatActivity() {
 
                 // Observe PRO batch results
                 launch {
+                    var wasProcessing = false
                     combine(
                         viewModel.loggerMode,
                         viewModel.folderName,
@@ -279,6 +298,13 @@ class MainActivity : AppCompatActivity() {
                     ) { meta, (items, stats, csv) ->
                         val showResults = meta.mode == LoggerMode.PRO && (meta.processing || items.isNotEmpty() || csv.isNotEmpty())
                         binding.proResultsContainer.isVisible = showResults
+                        if (wasProcessing && !meta.processing && items.isNotEmpty()) {
+                            // Bring fresh results into view instead of leaving them below the folder list.
+                            binding.mainScroll.post {
+                                binding.mainScroll.smoothScrollTo(0, binding.proResultsContainer.top)
+                            }
+                        }
+                        wasProcessing = meta.processing
                         if (showResults) {
                             binding.tvBatchTitle.text = meta.folder.ifEmpty { getString(R.string.home_batch_none) }
                             binding.tvBatchSubtitle.text = getString(R.string.home_batch_summary, items.size, meta.cell)
@@ -320,12 +346,10 @@ class MainActivity : AppCompatActivity() {
             getString(if (isPro) R.string.subtitle_adr_pro else R.string.subtitle_adr_legacy),
         )
 
-        // Update Quick Tools visibility for current mode
+        // Manual import is a PRO tool; in LEGACY the section goes away with its cards.
+        binding.sectionManualImport.isVisible = isPro
         binding.cardPickFolder.isVisible = isPro
         binding.cardPickFiles.isVisible = isPro
-        binding.cardLoadDemo.showTopDivider = isPro
-        binding.cardLoadDemo.title = getString(if (isPro) R.string.demo_card_title else R.string.legacy_demo_card_title)
-        binding.cardLoadDemo.summary = getString(if (isPro) R.string.demo_card_desc else R.string.legacy_demo_card_desc)
 
         val folderName = if (isPro) proName else legacyName
         val status = if (isPro) proStatus else legacyStatus
@@ -351,6 +375,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvMemoryFolderName.text = folderName ?: "TESTS"
         binding.tvMemorySubtitle.text = when (status) {
             MachineStatus.READY -> getString(R.string.memory_status_ready)
+            MachineStatus.IDLE -> getString(R.string.memory_status_idle)
             MachineStatus.CHECKING -> getString(R.string.machine_checking)
             MachineStatus.NOT_MOUNTED -> getString(R.string.machine_waiting_title)
             MachineStatus.ERROR -> getString(R.string.machine_error_title)
@@ -364,16 +389,20 @@ class MainActivity : AppCompatActivity() {
 
             val checking = status == MachineStatus.CHECKING
             binding.progressMemoryChecking.isVisible = checking
-            binding.btnRetryMemory.isVisible = !checking
+            binding.imgStatusIcon.isVisible = !checking
+            binding.btnSyncMemory.isVisible = !checking
             binding.tvStatusTitle.text = when (status) {
                 MachineStatus.CHECKING -> getString(R.string.machine_checking)
+                MachineStatus.IDLE -> getString(R.string.machine_idle_title)
                 MachineStatus.ERROR -> getString(R.string.machine_error_title)
                 else -> getString(R.string.machine_waiting_title)
             }
             binding.tvStatusDesc.isVisible = !checking
-            binding.tvStatusDesc.text = getString(
-                if (status == MachineStatus.ERROR) R.string.machine_error_desc else R.string.machine_waiting_desc,
-            )
+            binding.tvStatusDesc.text = when (status) {
+                MachineStatus.IDLE -> getString(R.string.machine_idle_desc)
+                MachineStatus.ERROR -> getString(R.string.machine_error_desc)
+                else -> getString(R.string.machine_waiting_desc)
+            }
             return
         }
 
