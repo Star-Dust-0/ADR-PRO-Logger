@@ -90,6 +90,7 @@
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
                             android:maxLines="1"
+                            android:textAlignment="viewStart"
                             android:textColor="?android:textColorPrimary"
                             android:textSize="16sp"
                             android:textStyle="bold"
@@ -213,7 +214,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/btn_sync"
-                        android:theme="@style/OneUI.ContainedButtonTheme" />
+                        android:theme="@style/OneUI.ContainedPrimaryColorButtonTheme" />
                 </LinearLayout>
 
                 <!-- State C: Empty folder message -->
@@ -284,6 +285,7 @@
                                 android:id="@+id/tv_batch_title"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:textAlignment="viewStart"
                                 android:textColor="?android:textColorPrimary"
                                 android:textSize="16sp"
                                 android:textStyle="bold"
@@ -475,6 +477,7 @@
                 android:text="@string/section_other_sources" />
 
             <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                android:id="@+id/card_manual_import"
                 app:roundedCorners="all"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

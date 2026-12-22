@@ -348,11 +348,17 @@ class MainActivity : AppCompatActivity() {
 
         // Manual import is a PRO tool; in LEGACY the section goes away with its cards.
         binding.sectionManualImport.isVisible = isPro
+        binding.cardManualImport.isVisible = isPro
         binding.cardPickFolder.isVisible = isPro
         binding.cardPickFiles.isVisible = isPro
 
         val folderName = if (isPro) proName else legacyName
         val status = if (isPro) proStatus else legacyStatus
+
+        // The header refresh icon belongs beside the folder list only: the status box already carries Sync.
+        binding.btnRefreshMemory.isVisible = status == MachineStatus.READY
+        // Disconnect in the overflow menu follows the mode and the saved folder, so refresh it here.
+        invalidateOptionsMenu()
 
         binding.sectionMemory.text = getString(
             if (isPro) R.string.section_pro_memory else R.string.section_legacy_memory,
