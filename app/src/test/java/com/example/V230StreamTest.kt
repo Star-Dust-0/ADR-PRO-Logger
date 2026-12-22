@@ -4,6 +4,7 @@ import com.example.data.model.ExtractionStatus
 import com.example.data.model.MachineStatus
 import com.example.data.model.initialMachineStatus
 import com.example.data.util.CsvParserUtil
+import com.example.data.util.resolveTargetDocumentId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -75,6 +76,27 @@ class V230StreamTest {
     fun aSavedFolderStartsIdleNotFailing() {
         assertEquals(MachineStatus.IDLE, initialMachineStatus(hasSavedFolder = true))
         assertEquals(MachineStatus.NO_FOLDER, initialMachineStatus(hasSavedFolder = false))
+    }
+
+    @Test
+    fun aDateSubfolderUsesItsOwnDocumentId() {
+        // Merge taps hand over content://.../tree/<TESTS>/document/<20_12_26>: the subfolder id wins.
+        val id = resolveTargetDocumentId(
+            isDocumentUri = true,
+            documentId = { "20_12_26" },
+            treeDocumentId = { "TESTS" },
+        )
+        assertEquals("20_12_26", id)
+    }
+
+    @Test
+    fun aFolderPickedWithOpenDocumentTreeUsesTheTreeId() {
+        val id = resolveTargetDocumentId(
+            isDocumentUri = false,
+            documentId = { "unused" },
+            treeDocumentId = { "TESTS" },
+        )
+        assertEquals("TESTS", id)
     }
 
     @Test

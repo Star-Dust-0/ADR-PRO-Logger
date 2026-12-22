@@ -4,8 +4,8 @@
         Name="ADR Logger"
         TargetApi="26"
         TargetPackageName="com.ELE.ADR.Merger"
-        VersionCode="11"
-        VersionName="2.3.0">
+        VersionCode="12"
+        VersionName="2.3.1">
         <Include RefName="SESL" />
     </AppMetaData>
 </ThemeMetaData>
