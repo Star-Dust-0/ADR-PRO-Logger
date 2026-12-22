@@ -1127,7 +1127,7 @@ class CsvAggregatorViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private suspend fun isStillChanging(context: Context, uri: Uri, millis: Long): Boolean = try {
+    private suspend fun isStillChanging(context: Context, uri: Uri, millis: Long = 300L): Boolean = try {
         val doc = DocumentFile.fromSingleUri(context, uri) ?: return false
         val first = doc.length() to doc.lastModified()
         delay(millis)
