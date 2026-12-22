@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.svg" alt="ADR PRO" width="88" height="88">
+<img src="docs/icon.png" alt="ADR PRO app icon" width="96" height="96">
 
 # ADR PRO
 
