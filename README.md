@@ -69,6 +69,28 @@ Whether your workflow uses the current **ADR LOGER PRO** output or pre-aggregate
 - Check GitHub Releases for app updates.
 - Verify downloaded update files using their published SHA-256 digest before installation.
 
+## Screens
+
+**ADR LOGER PRO.** Pick the TESTS folder on the machine, then tap Sync when the drive is ready. Read-only, always.
+
+<img src="docs/screenshots/pro-home.png" alt="ADR LOGER PRO home screen with the TESTS folder ready to sync" width="320">
+
+**Manual import.** Bring in a whole folder or a few CSV files straight from the phone.
+
+<img src="docs/screenshots/manual-import.png" alt="Manual import with the folder and CSV file options" width="320">
+
+**ADR LOGER.** Every daily CSV file in one list, ready to preview, export or share.
+
+<img src="docs/screenshots/legacy-files.png" alt="ADR LOGER daily CSV files with preview, share and export actions" width="320">
+
+**Dark theme.** The same layout, made for a dim lab.
+
+<img src="docs/screenshots/pro-home-dark.png" alt="ADR LOGER PRO in the dark theme" width="320">
+
+**Arabic.** The whole app right to left, with the same layout and the same steps.
+
+<img src="docs/screenshots/pro-home-ar.png" alt="ADR LOGER PRO in Arabic, right to left" width="320">
+
 ## Getting started
 
 1. Download the latest APK from **[GitHub Releases](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)**.
