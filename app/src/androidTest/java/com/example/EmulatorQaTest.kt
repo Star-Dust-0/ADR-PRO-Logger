@@ -97,11 +97,22 @@ class EmulatorQaTest {
         return true
     }
 
+    /** The demo moved from the home card into the overflow menu in 2.3.0. */
+    private fun loadDemoFromMenu(timeout: Long = 20000): Boolean {
+        val more = device.wait(Until.findObject(By.descContains("More options")), 5000)
+            ?: device.findObject(By.descContains("خيارات"))
+            ?: device.findObject(By.descContains("المزيد"))
+            ?: return false
+        more.click()
+        device.waitForIdle()
+        return clickRes("action_load_demo", timeout)
+    }
+
     /** 1. Default save on Android 10+: a real row in Documents/ADR LOG, no exception. */
     @Test
     fun scopedStorageSaveWritesToDocumentsAdrLog() {
         launchApp()
-        assertTrue("demo card not found", clickRes("card_load_demo"))
+        assertTrue("demo menu item not found", loadDemoFromMenu())
         // The merge auto-saves to Documents/ADR LOG once it finishes.
         val saveCsv = ctx.getString(R.string.btn_save_csv)
         device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
@@ -165,7 +176,7 @@ class EmulatorQaTest {
     @Test
     fun historyLoadsAfterRotation() {
         launchApp()
-        assertTrue("demo card not found", clickRes("card_load_demo"))
+        assertTrue("demo menu item not found", loadDemoFromMenu())
         device.wait(Until.hasObject(By.textContains("Sample_")), 30000)
 
         val historyDesc = ctx.getString(R.string.history_button_tooltip)
