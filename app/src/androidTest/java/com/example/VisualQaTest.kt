@@ -46,6 +46,8 @@ class VisualQaTest {
                 "content://com.android.externalstorage.documents/tree/primary%3ATESTS",
             )
             .putString(CsvAggregatorViewModel.KEY_PRO_ROOT_NAME, "TESTS")
+            // A previous run leaves the app on the LEGACY tab; every combo must start the same way.
+            .putString(CsvAggregatorViewModel.KEY_LOGGER_MODE, "PRO")
             .apply()
     }
 
