@@ -1,0 +1,122 @@
+name: Emulator QA
+
+# The visual pass for v2.3.0: a real Android 35 image, the app driven by UiAutomator, and the
+# screens kept as artifacts. Raw sdkmanager/avdmanager/emulator/adb only, no third-party actions.
+# It creates no release, tag or commit and never touches the version.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "app/src/**"
+      - ".github/workflows/emulator-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make the SDK tools available
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$RUNNER_TEMP/android-sdk}}"
+          mkdir -p "$SDK"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -sSLo "$RUNNER_TEMP/cmdline-tools.zip" \
+              https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/ct"
+            mkdir -p "$SDK/cmdline-tools"
+            mv "$RUNNER_TEMP/ct/cmdline-tools" "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+
+      - name: Install the SDK packages the emulator needs
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" \
+            "platforms;android-37.1" "build-tools;37.0.0" \
+            "system-images;android-35;google_apis;x86_64"
+
+      - name: Create and boot the AVD
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_EMULATOR_HOME=$RUNNER_TEMP/.android" >> "$GITHUB_ENV"
+          echo "no" | avdmanager create avd -n qa-api35 \
+            -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
+          emulator -list-avds
+          sudo chmod 666 /dev/kvm || true
+          nohup emulator -avd qa-api35 -no-window -no-audio -no-boot-anim -no-metrics \
+            -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm dismiss-keyguard || true
+          # 720x1560 at 320dpi is a 360dp-wide phone: the width where the tabs and cards clipped.
+          adb shell wm size 720x1560
+          adb shell wm density 320
+          adb shell wm size
+          adb shell wm density
+
+      - name: Build the app and the test APK
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          keytool -genkey -keystore debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug" > /dev/null 2>&1
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Capture English and Arabic, light and dark
+        run: |
+          set -o pipefail
+          mkdir -p qa-shots
+          for combo in en-light en-dark ar-light ar-dark; do
+            lang="${combo%%-*}"
+            theme="${combo##*-}"
+            if [ "$theme" = "dark" ]; then night="yes"; else night="no"; fi
+            if [ "$lang" = "ar" ]; then locales="ar-EG"; else locales="en-US"; fi
+            echo "=== $combo ($locales, night=$night) ==="
+            adb shell cmd uimode night "$night" || true
+            adb shell cmd locale set-app-locales com.ELE.ADR.Merger --locales "$locales" || true
+            adb shell am force-stop com.ELE.ADR.Merger
+            adb shell rm -rf /sdcard/Android/data/com.ELE.ADR.Merger/files/qa
+            adb logcat -c || true
+            adb shell am instrument -w -r -e class com.example.VisualQaTest -e shotSuffix "$combo" \
+              com.ELE.ADR.Merger.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/$combo.log"
+            grep -q "OK (" "$RUNNER_TEMP/$combo.log"
+            mkdir -p "qa-shots/$combo"
+            adb pull /sdcard/Android/data/com.ELE.ADR.Merger/files/qa/. "qa-shots/$combo" || true
+            adb logcat -d -v brief > "$RUNNER_TEMP/logcat-$combo.txt" || true
+          done
+          find qa-shots -name '*.png' | sort
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-qa-screenshots
+          path: |
+            qa-shots
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/logcat-*.txt
+          retention-days: 14
