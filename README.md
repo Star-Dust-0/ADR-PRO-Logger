@@ -1,107 +1,107 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="أيقونة تطبيق ADR PRO" width="96" height="96">
+<img src="docs/icon.png" alt="ADR PRO app icon" width="96" height="96">
 
 # ADR PRO
 
-**دمج سجلات ELE ADR Touch PRO.** التطبيق بياخد قراءات الانضغاط من ملفات CSV بتاعة ماكينة الـADR، ويدمجهم في شيت واحد نضيف، ويسيب ملفات الماكينة نفسها زي ما هي بالظبط.
+**ELE ADR Touch PRO Log Merger.** Pull the compression readings out of your ADR machine's CSV logs, merge them into one clean sheet, and leave the machine's own files exactly as they were.
 
-[![أحدث إصدار](https://img.shields.io/github/v/release/Star-Dust-0/ADR-PRO-Logger?label=release&color=0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
-[![الترخيص: MIT](https://img.shields.io/badge/license-MIT-0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/blob/main/LICENSE)
-[![المنصة](https://img.shields.io/badge/platform-Android%208.0%2B-0c5e95?logo=android&logoColor=white)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Star-Dust-0/ADR-PRO-Logger?label=release&color=0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/blob/main/LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-0c5e95?logo=android&logoColor=white)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
 
-[التحميل](#التحميل) &nbsp;·&nbsp; [الشاشات](#الشاشات) &nbsp;·&nbsp; [المميزات](#المميزات) &nbsp;·&nbsp; [طريقة العمل](#طريقة-العمل) &nbsp;·&nbsp; [أسئلة متكررة](#أسئلة-متكررة)
+[Download](#download) &nbsp;·&nbsp; [Screens](#screens) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [FAQ](#faq)
 
 </div>
 
 ---
 
-## الشاشات
+## Screens
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/pro-home.png" alt="شاشة ADR LOGER PRO جاهز للمزامنة" width="240"><br><sub><b>جاهز للمزامنة</b><br>ضغطة واحدة بتحمّل مجلد TESTS</sub></td>
-    <td align="center"><img src="docs/screenshots/manual-import.png" alt="استيراد يدوي" width="240"><br><sub><b>استيراد يدوي</b><br>مجلد، أو كام ملف</sub></td>
-    <td align="center"><img src="docs/screenshots/legacy-files.png" alt="ملفات CSV اليومية" width="240"><br><sub><b>الملفات اليومية</b><br>معاينة ومشاركة وتصدير</sub></td>
+    <td align="center"><img src="docs/screenshots/pro-home.png" alt="ADR LOGER PRO ready to sync" width="240"><br><sub><b>Ready to sync</b><br>One tap loads the TESTS folder</sub></td>
+    <td align="center"><img src="docs/screenshots/manual-import.png" alt="Manual import" width="240"><br><sub><b>Manual import</b><br>A folder, or a few files</sub></td>
+    <td align="center"><img src="docs/screenshots/legacy-files.png" alt="Daily CSV files" width="240"><br><sub><b>Daily files</b><br>Preview, share, export</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/pro-home-dark.png" alt="الوضع الغامق" width="240"><br><sub><b>الوضع الغامق</b><br>معمول لمعمل إضاءته خفيفة</sub></td>
-    <td align="center"><img src="docs/screenshots/pro-home-ar.png" alt="العربي، من اليمين لليسار" width="240"><br><sub><b>عربي</b><br>التطبيق كله، من اليمين لليسار</sub></td>
-    <td align="center"><sub>الشاشات معروضة بعرض موبايل 360dp.</sub></td>
+    <td align="center"><img src="docs/screenshots/pro-home-dark.png" alt="Dark theme" width="240"><br><sub><b>Dark theme</b><br>Made for a dim lab</sub></td>
+    <td align="center"><img src="docs/screenshots/pro-home-ar.png" alt="Arabic, right to left" width="240"><br><sub><b>Arabic</b><br>The whole app, right to left</sub></td>
+    <td align="center"><sub>Screens shown at a 360dp phone width.</sub></td>
   </tr>
 </table>
 
-## المميزات
+## Features
 
 | | |
 | --- | --- |
-| **مزامنة من الماكينة** | وصّل الماكينة بكابل USB OTG، واضغط مزامنة، والتطبيق يقرأ مجلد `TESTS` بدالك. المجلد المحفوظ بيفتح على حالة *جاهز للمزامنة*، فمش هتقابلك رسالة خطأ أول ما تفتح التطبيق. |
-| **دمج مجلد TESTS** | اختار مجلد تاريخ، وكل ملف CSV جواه هيتقرأ، والخانة المختارة هتتستخرج، والدفعة هتتدمج في ملف واحد. دفعة من 146 ملف بتاخد ثواني. |
-| **تصدير CSV يومي** | في وضع ADR LOGER شيتات النتائج اليومية بتظهر زي ما هي، جاهزة للمعاينة أو المشاركة أو التصدير، من غير خطوة دمج. |
-| **قراءة فقط، بالتصميم** | التطبيق بيطلب من أندرويد صلاحية قراءة بس، وعمره ما بيكتب على درايف الماكينة، وبيَرفض يحفظ ملفات مدموجة عليها. سجلات الماكينة نفسها بتفضل زي ما هي. |
-| **عربي وإنجليزي** | ترجمة كاملة في اللغتين، مع تخطيط من اليمين لليسار بيعكس الواجهة كلها. |
-| **فاتح وغامق** | الوضعين بيتبعوا الموبايل، بكروت وتبويبات وأزرار Samsung One UI في كل واحد. |
+| **Sync from the machine** | Connect the machine over USB OTG, tap Sync, and the app reads the `TESTS` folder for you. A saved folder starts as *Ready to sync*, so opening the app never greets you with an error. |
+| **TESTS folder merging** | Pick a date folder and every CSV inside it is read, the chosen cell is extracted, and the batch is merged into one file. A 146-file batch takes seconds. |
+| **Daily CSV export** | In ADR LOGER mode the daily result sheets are listed as they are, ready to preview, share, or export, with no merging step. |
+| **Read-only, by design** | The app asks Android for read access only, never writes to the machine's drive, and refuses to save merged files back onto it. Your machine's own logs stay untouched. |
+| **Arabic and English** | Full translations in both languages, including a right-to-left layout that mirrors the whole interface. |
+| **Light and dark** | Both themes follow the phone, with Samsung One UI cards, tabs and buttons in each. |
 
-## طريقة العمل
+## How it works
 
-1. **وصّل** الماكينة بموبايلك بكابل USB OTG واستنى أندرويد يظهر الدرايف.
-2. **اضغط مزامنة** على كارت الماكينة. التطبيق بيتأكد إن الدرايف متوصل ومقروء قبل ما يقرأ أي ملف.
-3. **اختار مجلد تاريخ** (PRO) أو ملف يومي (LOGER). وضع PRO بيستخرج الخانة المطلوبة من كل ملف في الدفعة ويدمجهم.
-4. **احفظ أو شارك.** النتائج بتتحفظ في المجلد اللي اخترته، والافتراضي `Documents/ADR LOG`، والدفعة بتتحفظ في السجل عشان تفتحها بعدين.
+1. **Connect** the machine to your phone with a USB OTG cable and wait for Android to show the drive.
+2. **Tap Sync** on the machine card. The app checks the drive is mounted and readable before it reads a single file.
+3. **Pick a date folder** (PRO) or a daily file (LOGER). PRO extracts the target cell from every file in the batch and merges them.
+4. **Save or share.** Results are saved to the folder you chose, the default being `Documents/ADR LOG`, and the batch is kept in History so you can reopen it later.
 
-## التحميل
+## Download
 
-**[نزّل أحدث إصدار](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)** من صفحة الإصدارات، ثبّت ملف `.apk`، والتطبيق من بعدها بيتحقق من التحديثات بنفسه.
+**[Get the latest release](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)** from the releases page, install the `.apk`, and the app checks for updates by itself from then on.
 
-**المتطلبات**
+**Requirements**
 
-- أندرويد 8.0 (API 26) أو أحدث.
-- وصلة USB OTG مدعومة لما تقرأ من الماكينة.
-- ملفات CSV اللي بتطلعها مسارات ELE ADR المدعومة.
+- Android 8.0 (API 26) or newer.
+- A supported USB OTG connection when you read from the machine.
+- CSV files produced by the supported ELE ADR logger workflows.
 
-## أسئلة متكررة
+## FAQ
 
 <details>
-<summary><b>التطبيق ممكن يبوّظ الملفات اللي على الماكينة؟</b></summary>
+<summary><b>Can the app damage the files on my machine?</b></summary>
 
-لا. التطبيق بيمسك صلاحية قراءة فقط على درايف الماكينة، وعمره ما بيعمل أو يغيّر اسم أو ينقل أو يمسح أي حاجة هناك، ومش هيقبل الدرايف ده مكان حفظ. وكمان بيتأكد إن الملف وقف عن النمو قبل ما يقراه، فالملف اللي الماكينة لسه بتكتب فيه بيتخطّى بدل ما يتقرأ نصّه.
+No. The app holds read-only access to the machine's drive, never creates, renames, moves or deletes anything there, and will not accept that drive as a save location. It also checks that a file has stopped growing before it reads it, so a log the machine is still writing is skipped rather than half-read.
 </details>
 
 <details>
-<summary><b>أي خانة بيقرأها؟</b></summary>
+<summary><b>Which cell does it read?</b></summary>
 
-`B9` افتراضيًا. تقدر تغيّر الخانة المطلوبة من الإعدادات، والدفعة كلها بتتقرأ تاني بالخانة الجديدة.
+`B9` by default. You can change the target cell in Settings, and the whole batch is re-read with the new cell.
 </details>
 
 <details>
-<summary><b>فين بتتحفظ الملفات المدموجة؟</b></summary>
+<summary><b>Where are merged files saved?</b></summary>
 
-`Documents/ADR LOG` إلا لو اخترت مجلد تاني من الإعدادات. الاختيار بيتحفظ، ودرايف الماكينة مش ممكن يختار.
+`Documents/ADR LOG` unless you pick another folder in Settings. The choice is remembered, and the machine's drive cannot be chosen.
 </details>
 
 <details>
-<summary><b>محتاج اتصال بالإنترنت؟</b></summary>
+<summary><b>Does it need an internet connection?</b></summary>
 
-للتحقق من التحديثات بس. الدمج والتصدير والسجل كلهم شغالين من غير إنترنت.
+Only for update checks. Merging, exporting and history all work offline.
 </details>
 
 <details>
-<summary><b>بيشتغل بالعربي؟</b></summary>
+<summary><b>Does it work in Arabic?</b></summary>
 
-أيوه. غيّر لغة الموبايل للعربي والتطبيق بيتبعها، بتخطيط معكوس ولافتات عربية في كل مكان.
+Yes. Switch the phone to Arabic and the app follows, with a mirrored layout and Arabic labels throughout.
 </details>
 
-## الحقوق
+## Acknowledgements
 
-- مكوّنات One UI من مكتبة [One UI Design](https://github.com/tribalfs/oneui-design) المفتوحة المصدر.
-- مبني على AndroidX وJetpack وKotlin.
+- The One UI components come from the open source [One UI Design library](https://github.com/tribalfs/oneui-design).
+- Built on AndroidX, Jetpack and Kotlin.
 
-## الترخيص
+## License
 
-ADR PRO منشور تحت [رخصة MIT](LICENSE). حقوق النشر (c) 2026 محمد النجار.
+ADR PRO is released under the [MIT License](LICENSE). Copyright (c) 2026 Mohamed Elnaggar.
 
 ---
 
 <div align="center">
-<sub>تطوير <b>محمد النجار</b> · Brought to you by <a href="https://instinct.com">Instinct</a></sub>
+<sub>Built by <b>Mohamed Elnaggar</b> · Brought to you by <a href="https://instinct.com">Instinct</a></sub>
 </div>
