@@ -91,16 +91,6 @@ Only for update checks. Merging, exporting and history all work offline.
 Yes. Switch the phone to Arabic and the app follows, with a mirrored layout and Arabic labels throughout.
 </details>
 
-## Technical details
-
-| Item | Value |
-| --- | --- |
-| Application ID | `com.ELE.ADR.Merger` |
-| Version | 2.3.1 |
-| Minimum Android | 8.0 (API 26) |
-| Built with | Kotlin, AndroidX, Room, and Samsung One UI design components |
-| License | MIT |
-
 ## Acknowledgements
 
 - The One UI components come from the open source [One UI Design library](https://github.com/tribalfs/oneui-design).
