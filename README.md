@@ -1,107 +1,89 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="ADR PRO app icon" width="96" height="96">
+<img src="docs/icon.png" alt="ADR PRO icon" width="96" height="96">
 
 # ADR PRO
 
-**ELE ADR Touch PRO Log Merger.** Pull the compression readings out of your ADR machine's CSV logs, merge them into one clean sheet, and leave the machine's own files exactly as they were.
+**Pull the readings out of your ADR machine's CSV logs and merge them into one clean sheet.**
 
-[![Latest release](https://img.shields.io/github/v/release/Star-Dust-0/ADR-PRO-Logger?label=release&color=0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0c5e95)](https://github.com/Star-Dust-0/ADR-PRO-Logger/blob/main/LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-0c5e95?logo=android&logoColor=white)](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)
+![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-green)
+![Version](https://img.shields.io/badge/version-2.3.1-orange)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-[Download](#download) &nbsp;·&nbsp; [Screens](#screens) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [FAQ](#faq)
+[Download](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest) · [Features](#features) · [Screenshots](#screenshots) · [Install](#download-and-install)
 
 </div>
 
----
-
-## Screens
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/pro-home.png" alt="ADR LOGER PRO ready to sync" width="240"><br><sub><b>Ready to sync</b><br>One tap loads the TESTS folder</sub></td>
-    <td align="center"><img src="docs/screenshots/manual-import.png" alt="Manual import" width="240"><br><sub><b>Manual import</b><br>A folder, or a few files</sub></td>
-    <td align="center"><img src="docs/screenshots/legacy-files.png" alt="Daily CSV files" width="240"><br><sub><b>Daily files</b><br>Preview, share, export</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/pro-home-dark.png" alt="Dark theme" width="240"><br><sub><b>Dark theme</b><br>Made for a dim lab</sub></td>
-    <td align="center"><img src="docs/screenshots/pro-home-ar.png" alt="Arabic, right to left" width="240"><br><sub><b>Arabic</b><br>The whole app, right to left</sub></td>
-    <td align="center"><sub>Screens shown at a 360dp phone width.</sub></td>
-  </tr>
-</table>
+ADR PRO is an Android app for the ELE ADR Touch PRO. It reads the machine's CSV logs over USB OTG, extracts the compression readings you need, and merges a whole batch into one sheet, while leaving the machine's own files exactly as they were.
 
 ## Features
 
-| | |
+| Feature | What it does |
 | --- | --- |
 | **Sync from the machine** | Connect the machine over USB OTG, tap Sync, and the app reads the `TESTS` folder for you. A saved folder starts as *Ready to sync*, so opening the app never greets you with an error. |
 | **TESTS folder merging** | Pick a date folder and every CSV inside it is read, the chosen cell is extracted, and the batch is merged into one file. A 146-file batch takes seconds. |
-| **Daily CSV export** | In ADR LOGER mode the daily result sheets are listed as they are, ready to preview, share, or export, with no merging step. |
+| **Daily CSV export** | In ADR LOGER mode the daily result sheets are listed as they are, ready to preview, share or export, with no merging step. |
 | **Read-only, by design** | The app asks Android for read access only, never writes to the machine's drive, and refuses to save merged files back onto it. Your machine's own logs stay untouched. |
 | **Arabic and English** | Full translations in both languages, including a right-to-left layout that mirrors the whole interface. |
 | **Light and dark** | Both themes follow the phone, with Samsung One UI cards, tabs and buttons in each. |
 
-## How it works
+## Screenshots
 
-1. **Connect** the machine to your phone with a USB OTG cable and wait for Android to show the drive.
-2. **Tap Sync** on the machine card. The app checks the drive is mounted and readable before it reads a single file.
-3. **Pick a date folder** (PRO) or a daily file (LOGER). PRO extracts the target cell from every file in the batch and merges them.
-4. **Save or share.** Results are saved to the folder you chose, the default being `Documents/ADR LOG`, and the batch is kept in History so you can reopen it later.
+<div align="center">
 
-## Download
+| Ready to sync | Manual import | Daily files |
+| --- | --- | --- |
+| <img src="docs/screenshots/pro-home.png" width="220"> | <img src="docs/screenshots/manual-import.png" width="220"> | <img src="docs/screenshots/legacy-files.png" width="220"> |
+| **Dark theme** | **Arabic, right to left** | |
+| <img src="docs/screenshots/pro-home-dark.png" width="220"> | <img src="docs/screenshots/pro-home-ar.png" width="220"> | |
 
-**[Get the latest release](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest)** from the releases page, install the `.apk`, and the app checks for updates by itself from then on.
+</div>
 
-**Requirements**
+## Download and install
 
-- Android 8.0 (API 26) or newer.
-- A supported USB OTG connection when you read from the machine.
-- CSV files produced by the supported ELE ADR logger workflows.
+The current version is **2.3.1**. Get the signed APK from the [latest release](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases/latest):
 
-## FAQ
+1. Download the APK.
+2. Open it on the phone.
+3. Allow installing from that source when Android asks.
+4. Connect the machine over USB OTG and pick the `TESTS` folder once.
 
-<details>
-<summary><b>Can the app damage the files on my machine?</b></summary>
+## Requirements
 
-No. The app holds read-only access to the machine's drive, never creates, renames, moves or deletes anything there, and will not accept that drive as a save location. It also checks that a file has stopped growing before it reads it, so a log the machine is still writing is skipped rather than half-read.
-</details>
+- Android 8.0 or newer.
+- A USB OTG cable to read the machine's drive.
+- An ELE ADR Touch PRO machine that writes CSV logs.
 
-<details>
-<summary><b>Which cell does it read?</b></summary>
+## Project structure
 
-`B9` by default. You can change the target cell in Settings, and the whole batch is re-read with the new cell.
-</details>
+```
+ADR-PRO-Logger/
+├── app/
+│   ├── build.gradle.kts          app module, SDK levels and signing
+│   ├── proguard-rules.pro        release shrinking rules
+│   └── src/
+│       ├── main/                 app code and resources
+│       ├── test/                 unit tests
+│       └── androidTest/          instrumented tests
+├── docs/
+│   ├── icon.png                  app icon used by this README
+│   └── screenshots/              the screenshots above
+├── gradle/                       version catalog and wrapper
+├── .github/workflows/            build and emulator QA pipelines
+├── build.gradle.kts              root build file
+└── settings.gradle.kts           module list
+```
 
-<details>
-<summary><b>Where are merged files saved?</b></summary>
+## Branches and releases
 
-`Documents/ADR LOG` unless you pick another folder in Settings. The choice is remembered, and the machine's drive cannot be chosen.
-</details>
-
-<details>
-<summary><b>Does it need an internet connection?</b></summary>
-
-Only for update checks. Merging, exporting and history all work offline.
-</details>
-
-<details>
-<summary><b>Does it work in Arabic?</b></summary>
-
-Yes. Switch the phone to Arabic and the app follows, with a mirrored layout and Arabic labels throughout.
-</details>
-
-## Acknowledgements
-
-- The One UI components come from the open source [One UI Design library](https://github.com/tribalfs/oneui-design).
-- Built on AndroidX, Jetpack and Kotlin.
+`main` is the only branch, and every change lands on it. Releases are cut from `main` as signed APKs published on the [releases page](https://github.com/Star-Dust-0/ADR-PRO-Logger/releases), and the notes for each one live in `RELEASE_NOTES.md`, not in this file.
 
 ## License
 
-ADR PRO is released under the [MIT License](LICENSE). Copyright (c) 2026 Mohamed Elnaggar.
-
----
+MIT. See [LICENSE](LICENSE).
 
 <div align="center">
-<sub>Built by <b>Mohamed Elnaggar</b> · Brought to you by <a href="https://instinct.com">Instinct</a></sub>
+
+**brought to you by [Instinct](https://instinct.com)**
+
 </div>
